@@ -412,74 +412,61 @@ window.RoU = (function () {
       const g = getActiveGame();
       if (g && g.startNewMatch) g.startNewMatch();
     };
-
-    const btnNewGame = document.getElementById('btn-new-game');
-    if (btnNewGame) btnNewGame.addEventListener('click', restartActive);
-
-    const btnPlayAgain = document.getElementById('btn-play-again');
-    if (btnPlayAgain) btnPlayAgain.addEventListener('click', restartActive);
-
-    const toggleLogPanel = () => {
-      const sidebar = document.getElementById('log-sidebar');
-      const headerBtn = document.getElementById('btn-toggle-log-panel');
-      if (!sidebar) return;
-      const isHidden = sidebar.classList.toggle('hidden');
-      sidebar.classList.toggle('flex', !isHidden);
-      if (headerBtn) {
-        headerBtn.classList.toggle('bg-amber-500/25', !isHidden);
-        headerBtn.classList.toggle('border-amber-400', !isHidden);
-        headerBtn.classList.toggle('text-amber-200', !isHidden);
-      }
-    };
-
-    const btnToggleLogPanel = document.getElementById('btn-toggle-log-panel');
-    if (btnToggleLogPanel) btnToggleLogPanel.addEventListener('click', toggleLogPanel);
-
-    const btnToggleLog = document.getElementById('btn-toggle-log');
-    if (btnToggleLog) btnToggleLog.addEventListener('click', toggleLogPanel);
-
-    // Mobile ⚙️ options drawer toggle
-    const mobileMenuBtn = document.getElementById('btn-mobile-menu');
-    const headerControls = document.getElementById('header-controls');
-    if (mobileMenuBtn && headerControls) {
-      mobileMenuBtn.addEventListener('click', () => {
-        const isHidden = headerControls.classList.toggle('hidden');
-        headerControls.classList.toggle('flex', !isHidden);
-        mobileMenuBtn.classList.toggle('bg-amber-500/25', !isHidden);
-      });
-    }
-
-    // Fullscreen button (desktop + mobile, with graceful focus-mode fallback for iOS Safari)
+    // Fullscreen button (desktop + mobile, with auto-fullscreen on first phone tap)
     const fsBtn = document.getElementById('btn-fullscreen');
     const fsMobileBtn = document.getElementById('btn-fullscreen-mobile');
+    const ICON_EXPAND = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+    const ICON_EXIT = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>';
+
+    const isMobileDevice = window.matchMedia('(max-width: 1024px), (pointer: coarse)').matches;
+    let userExitedFs = false;
+
     const updateFsLabel = () => {
       const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains('focus-mode'));
-      if (fsBtn) fsBtn.textContent = isFs ? '✕ Salir' : '⛶ Full';
-      if (fsMobileBtn) fsMobileBtn.textContent = isFs ? '✕' : '⛶';
+      if (fsBtn) fsBtn.innerHTML = isFs ? `${ICON_EXIT}<span>Salir</span>` : `${ICON_EXPAND}<span>Full</span>`;
+      if (fsMobileBtn) fsMobileBtn.innerHTML = isFs ? ICON_EXIT : ICON_EXPAND;
+    };
+
+    const enterFullscreen = () => {
+      try {
+        const docEl = document.documentElement;
+        const inNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        if (inNativeFs) return;
+        const reqFn = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (reqFn) {
+          const res = reqFn.call(docEl);
+          if (res && res.catch) {
+            res.catch(() => {
+              document.body.classList.add('focus-mode');
+              updateFsLabel();
+            });
+          }
+        } else {
+          document.body.classList.add('focus-mode');
+          updateFsLabel();
+        }
+      } catch (err) {
+        document.body.classList.add('focus-mode');
+        updateFsLabel();
+      }
     };
 
     const toggleFullscreen = () => {
       try {
-        const docEl = document.documentElement;
         const inNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-        const supportsNativeFs = !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
-
-        if (supportsNativeFs) {
-          if (!inNativeFs) {
-            const req = docEl.requestFullscreen ? docEl.requestFullscreen() : docEl.webkitRequestFullscreen();
-            if (req && req.catch) {
-              req.catch(() => {
-                document.body.classList.toggle('focus-mode');
-                updateFsLabel();
-              });
-            }
-          } else {
-            if (document.exitFullscreen) document.exitFullscreen();
-            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-          }
-        } else {
-          document.body.classList.toggle('focus-mode');
+        if (inNativeFs) {
+          userExitedFs = true;
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          document.body.classList.remove('focus-mode');
           updateFsLabel();
+        } else if (document.body.classList.contains('focus-mode') && !document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) {
+          userExitedFs = true;
+          document.body.classList.remove('focus-mode');
+          updateFsLabel();
+        } else {
+          userExitedFs = false;
+          enterFullscreen();
         }
       } catch (err) {
         console.warn('Fullscreen toggle fallback:', err);
@@ -490,6 +477,19 @@ window.RoU = (function () {
 
     if (fsBtn) fsBtn.addEventListener('click', toggleFullscreen);
     if (fsMobileBtn) fsMobileBtn.addEventListener('click', toggleFullscreen);
+
+    // On phones, force compact mode immediately and trigger native fullscreen on the first tap
+    if (isMobileDevice) {
+      document.body.classList.add('focus-mode');
+      updateFsLabel();
+      const autoFsOnFirstTap = () => {
+        if (!userExitedFs) enterFullscreen();
+        window.removeEventListener('pointerdown', autoFsOnFirstTap);
+        window.removeEventListener('touchend', autoFsOnFirstTap);
+      };
+      window.addEventListener('pointerdown', autoFsOnFirstTap, { passive: true });
+      window.addEventListener('touchend', autoFsOnFirstTap, { passive: true });
+    }
 
     document.addEventListener('fullscreenchange', updateFsLabel);
     document.addEventListener('webkitfullscreenchange', updateFsLabel);
