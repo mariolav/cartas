@@ -273,7 +273,7 @@
     const isTurn = s.turnIndex === idx && s.phase === 'PLAY';
     const speech = s.speeches[idx] || '';
     const visibleCount = Math.min(s.hands[idx].length, 8);
-    const cardsHTML = RoU.debugMode
+    const cardsHTML = (RoU.debugMode || s.phase === 'MATCH_OVER')
       ? s.hands[idx].slice(0, 8).map(c => RoU.renderCardFaceHTML(c, { small: !mini, mini })).join('')
       : Array.from({ length: visibleCount }, () => RoU.renderCardBackHTML(!mini, mini)).join('');
 

@@ -436,6 +436,25 @@
     </div>
   </header>
 
+  <!-- MATCH OVER BANNER (non-blocking so the winning hand & table stay visible) -->
+  <div id="match-over-modal" class="hidden w-full max-w-[1800px] mx-auto mb-1 sm:mb-2 bg-gradient-to-r from-stone-950 via-amber-950/90 to-stone-950 border-2 border-amber-400/80 rounded-xl sm:rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-2xl shrink-0 items-center justify-between gap-2 sm:gap-3 flex-wrap">
+    <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <div id="match-winner-icon" class="text-2xl sm:text-3xl leading-none shrink-0">🏆</div>
+      <div class="min-w-0">
+        <h2 id="match-winner-title" class="font-display text-sm sm:text-lg font-bold text-amber-300 leading-tight truncate">¡Fin de la Partida!</h2>
+        <p id="match-winner-sub" class="text-[11px] sm:text-xs text-stone-200/95 leading-snug"></p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+      <button id="btn-play-again" class="btn-game px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold text-xs sm:text-sm whitespace-nowrap">
+        Jugar Otra Partida
+      </button>
+      <button id="btn-close-match-over" title="Ocultar aviso" aria-label="Ocultar aviso" class="px-2 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600/80 text-stone-300 hover:text-white text-xs font-bold leading-none">
+        &times;
+      </button>
+    </div>
+  </div>
+
   <!-- MAIN WORKSPACE: Green Felt Table + Optional Log -->
   <main class="w-full max-w-[1800px] mx-auto flex-1 min-h-0 flex flex-col lg:flex-row gap-2">
     <!-- GREEN FELT TABLE (Active Game renders here) -->
@@ -459,18 +478,6 @@
         <button id="btn-close-rules" class="text-stone-400 hover:text-white text-xl leading-none px-2">&times;</button>
       </div>
       <div id="rules-modal-body" class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm text-stone-300 leading-relaxed"></div>
-    </div>
-  </div>
-
-  <!-- MATCH OVER MODAL -->
-  <div id="match-over-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-stone-900 border-2 border-amber-500/70 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl">
-      <div id="match-winner-icon" class="text-5xl mb-2">🏆</div>
-      <h2 id="match-winner-title" class="font-display text-2xl font-bold text-amber-400 mb-1">¡Fin de la Partida!</h2>
-      <p id="match-winner-sub" class="text-sm text-stone-300 mb-5"></p>
-      <button id="btn-play-again" class="btn-game w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm">
-        Jugar Otra Partida
-      </button>
     </div>
   </div>
 

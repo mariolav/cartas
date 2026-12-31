@@ -1394,6 +1394,8 @@
 
     if (s.phase === 'ROUND_OVER') {
       btns.push(mkBtn('Siguiente Ronda →', 'window._congaNextRound()', 'bg-amber-400 hover:bg-amber-300 text-stone-950'));
+    } else if (s.phase === 'MATCH_OVER') {
+      btns.push(mkBtn('Jugar Otra Partida', 'window._congaNewMatch()', 'bg-amber-400 hover:bg-amber-300 text-stone-950'));
     }
 
     const dwClass = dwBadgePts <= CONGA_CUT_MAX
@@ -1464,6 +1466,7 @@
   window._congaAutoLayoff = () => autoLayoffHuman();
   window._congaFinishLayoff = () => finishHumanLayoff();
   window._congaNextRound = () => dealRound(true);
+  window._congaNewMatch = () => startNewMatch();
   window._congaDebugDeal = () => dealRound(false);
 
   RoU.registerGame({

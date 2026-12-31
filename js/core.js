@@ -419,6 +419,9 @@ window.RoU = (function () {
     const btnPlayAgain = document.getElementById('btn-play-again');
     if (btnPlayAgain) btnPlayAgain.addEventListener('click', restartActive);
 
+    const btnCloseMatchOver = document.getElementById('btn-close-match-over');
+    if (btnCloseMatchOver) btnCloseMatchOver.addEventListener('click', hideMatchOver);
+
     const toggleLogPanel = () => {
       const sidebar = document.getElementById('log-sidebar');
       const headerBtn = document.getElementById('btn-toggle-log-panel');
