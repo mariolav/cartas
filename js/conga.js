@@ -13,7 +13,7 @@
 
   const s = {
     stageEl: null,
-    playerCount: 4, // 2 or 4
+    playerCount: 2, // 2 or 4
     names: ['Vos', 'IA Oeste', 'IA Norte', 'IA Este'],
     scores: [0, 0, 0, 0],
     eliminated: [false, false, false, false],
@@ -1501,6 +1501,7 @@
     `,
     mount: (stageEl) => {
       s.stageEl = stageEl;
+      s.playerCount = 2;
       startNewMatch();
     },
     unmount: () => {
