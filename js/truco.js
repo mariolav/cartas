@@ -235,10 +235,132 @@
     }, 2600);
   }
 
-  /* ---- Uruguayan Spanish Voice Engine (Truco Uruguayo ONLY) ---- */
+  /* ---- Uruguayan Male Neural Audio Engine (Truco Uruguayo ONLY) ---- */
+  const VOICE_PACKS = {
+    0: 'm1', // es-UY-MateoNeural (Vos)
+    1: 'm2', // es-AR-TomasNeural (IA / IA Oeste)
+    2: 'm1', // es-UY-MateoNeural (IA Norte compañero)
+    3: 'm2'  // es-AR-TomasNeural (IA Este)
+  };
+
+  const NUM_WORDS = {
+    0: 'Cero', 1: 'Uno', 2: 'Dos', 3: 'Tres', 4: 'Cuatro', 5: 'Cinco', 6: 'Seis', 7: 'Siete',
+    20: 'Veinte', 21: 'Veintiuno', 22: 'Veintidós', 23: 'Veintitrés', 24: 'Veinticuatro',
+    25: 'Veinticinco', 26: 'Veintiséis', 27: 'Veintisiete', 28: 'Veintiocho', 29: 'Veintinueve',
+    30: 'Treinta', 31: 'Treinta y uno', 32: 'Treinta y dos', 33: 'Treinta y tres', 34: 'Treinta y cuatro',
+    35: 'Treinta y cinco', 36: 'Treinta y seis', 37: 'Treinta y siete', 38: 'Treinta y ocho', 39: 'Treinta y nueve',
+    40: 'Cuarenta', 41: 'Cuarenta y uno', 42: 'Cuarenta y dos', 43: 'Cuarenta y tres', 44: 'Cuarenta y cuatro',
+    45: 'Cuarenta y cinco', 46: 'Cuarenta y seis', 47: 'Cuarenta y siete'
+  };
+
+  const CLIP_TEXT = {
+    voz_on: '¡Voz uruguaya activada!',
+    flor_1: '¡Flor!',
+    flor_2: '¡Flor en mano!',
+    flor_anula_1: '¡Pará! ¡Flor! Anula el envido.',
+    flor_anula_2: '¡Flor! ¡Chau envido!',
+    flor_resp_1: '¡Flor también!',
+    flor_resp_2: '¡Flor! A ver quién tiene más.',
+    con_flor_envido: '¡Con Flor Envido!',
+    con_flor_falta: '¡Con Flor la Falta!',
+    con_flor_me_achico: 'Con Flor me achico.',
+    envido_1: '¡Envido!',
+    envido_2: '¡Te canto envido!',
+    envido_otro: '¡Otro envido!',
+    real_envido: '¡Real envido!',
+    falta_envido_1: '¡Falta envido!',
+    falta_envido_2: '¡A todo o nada, falta envido!',
+    envido_primero: '¡El envido está primero!',
+    truco_1: '¡Truco!',
+    truco_2: '¡Truco, che!',
+    retruco: '¡Retruco!',
+    quiero_retruco_1: '¡Quiero retruco!',
+    quiero_retruco_2: '¡Te retruco, che!',
+    vale_cuatro: '¡Vale cuatro!',
+    quiero_vale_cuatro: '¡Quiero vale cuatro!',
+    quiero_1: '¡Quiero!',
+    quiero_2: '¡Dale, quiero!',
+    no_quiero_1: 'No quiero.',
+    no_quiero_2: 'Me achico, no quiero.',
+    no_quiero_3: 'Dejá nomás, no quiero.',
+    son_buenas: 'Son buenas.',
+    son_mejores: '¡Son mejores!',
+    iguales_gana_mano: 'Iguales, gana la mano.',
+    mazo_1: 'Me voy al mazo.',
+    mazo_2: 'Al mazo nomás.',
+    veni_1: 'Vení a mí.',
+    veni_2: 'Vení conmigo.',
+    voy_1: 'Voy a vos.',
+    voy_2: 'Voy a vos, compañero.',
+    juga_1: 'Jugá.',
+    juga_2: 'Jugá nomás.',
+    grita_1: 'Gritá.',
+    grita_2: 'Gritá nomás.',
+    rey_pieza_1: '¡El Rey es pieza!',
+    rey_pieza_2: '¡Ahí va el Rey, pieza!',
+    pieza_mayor_1: '¡Pieza mayor!',
+    pieza_mayor_2: '¡Tomá, el dos de la muestra!',
+    pieza_mayor_3: '¡Ahí va la brava!',
+    pieza_1: '¡Pieza!',
+    pieza_2: '¡Ahí va pieza!',
+    ancho_espadas_1: '¡Ancho de espadas!',
+    ancho_espadas_2: '¡Tomá, la mata!',
+    ancho_bastos: '¡Ancho de bastos!',
+    parda_1: '¡Parda!',
+    parda_2: '¡Parda la mejor!',
+    parda_3: '¡Empardamos, che!',
+    gano_vos_1: '¡Ganaste la partida! ¡Qué grande!',
+    gano_vos_2: '¡Afuera! ¡Ganamos el truco!',
+    gano_ia_1: '¡Ganó la IA! La revancha cuando quieras.',
+    gano_ia_2: '¡Te gané el truco, che! ¿Vamos otra?'
+  };
+
+  const MALE_VOICE_RE = /\b(mateo|tom[aá]s|diego|jorge|juan|carlos|[aá]lvaro|pablo|ra[uú]l|emilio|dar[ií]o|rodrigo|alonso|andr[eé]s|enrique|antonio|miguel|male|hombre|es-us-x-sfb|es-es-x-eef|es-us-x-esf)\b/i;
+  const FEMALE_VOICE_RE = /\b(valentina|elena|sabina|helena|m[oó]nica|paulina|luc[ií]a|sof[ií]a|dalia|elvira|camila|paloma|salom[eé]|laura|mar[ií]a|female|mujer)\b/i;
+
+  let trucoAudio = null;
+  let audioQueue = [];
+  let isPlayingAudio = false;
+  let audioUnlockBound = false;
+  let audioUnlocked = false;
   let speechVoices = [];
   let speechQueueCount = 0;
   let voicesListenerBound = false;
+
+  function clipFallbackText(key) {
+    if (key in CLIP_TEXT) return CLIP_TEXT[key];
+    if (key && key.startsWith('num_')) {
+      const n = Number(key.slice(4));
+      return n in NUM_WORDS ? NUM_WORDS[n] : String(n);
+    }
+    return '';
+  }
+
+  function unlockAudioHandler() {
+    if (audioUnlocked || typeof Audio === 'undefined') return;
+    try {
+      if (!trucoAudio) trucoAudio = new Audio();
+      if (!trucoAudio.src) {
+        trucoAudio.preload = 'auto';
+      }
+      audioUnlocked = true;
+    } catch (_) { /* ignore */ }
+    unbindAudioUnlock();
+  }
+
+  function bindAudioUnlock() {
+    if (audioUnlockBound || audioUnlocked || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    audioUnlockBound = true;
+    document.addEventListener('pointerdown', unlockAudioHandler, { capture: true, passive: true });
+    document.addEventListener('keydown', unlockAudioHandler, { capture: true, passive: true });
+  }
+
+  function unbindAudioUnlock() {
+    if (!audioUnlockBound || typeof document === 'undefined' || typeof document.removeEventListener !== 'function') return;
+    audioUnlockBound = false;
+    document.removeEventListener('pointerdown', unlockAudioHandler, { capture: true });
+    document.removeEventListener('keydown', unlockAudioHandler, { capture: true });
+  }
 
   function canUseSpeech() {
     return typeof window !== 'undefined' &&
@@ -272,22 +394,69 @@
     const voices = loadVoices();
     if (!voices || voices.length === 0) return null;
 
-    const tierUY = voices.filter(v => /^es[-_]uy\b/i.test(v.lang || ''));
-    const tierAR = voices.filter(v => /^es[-_]ar\b/i.test(v.lang || ''));
-    const tierLatAm = voices.filter(v =>
+    const isEs = (v) => /^es\b/i.test(v.lang || '');
+    const isUY = (v) => /^es[-_]uy\b/i.test(v.lang || '');
+    const isAR = (v) => /^es[-_]ar\b/i.test(v.lang || '');
+    const isLatAm = (v) =>
       /^es[-_](419|py|cl|mx|us|co|pe)\b/i.test(v.lang || '') ||
-      (/^(es\b)/i.test(v.lang || '') && /uruguay|argentin|latino|rioplat/i.test(v.name || ''))
-    );
-    const tierEs = voices.filter(v => /^es\b/i.test(v.lang || ''));
+      (isEs(v) && /uruguay|argentin|latino|rioplat/i.test(v.name || ''));
+    const isMale = (v) => MALE_VOICE_RE.test(v.name || '') && !FEMALE_VOICE_RE.test(v.name || '');
+    const isNotFemale = (v) => !FEMALE_VOICE_RE.test(v.name || '');
 
-    const chosen = tierUY.length ? tierUY
-      : (tierAR.length ? tierAR
-        : (tierLatAm.length ? tierLatAm : tierEs));
+    const tiers = [
+      voices.filter(v => isUY(v) && isMale(v)),
+      voices.filter(v => isAR(v) && isMale(v)),
+      voices.filter(v => isLatAm(v) && isMale(v)),
+      voices.filter(v => isEs(v) && isMale(v)),
+      voices.filter(v => isUY(v) && isNotFemale(v)),
+      voices.filter(v => isAR(v) && isNotFemale(v)),
+      voices.filter(v => isEs(v) && isNotFemale(v)),
+      voices.filter(v => isEs(v))
+    ];
+    const chosen = tiers.find(t => t.length > 0) || [];
     if (!chosen.length) return null;
     return chosen[Math.abs(playerIdx) % chosen.length] || chosen[0];
   }
 
+  function speakFallbackTTS(playerIdx, text) {
+    if (!s.voiceEnabled || !s.stageEl || !text || !canUseSpeech()) return;
+    const cleanText = String(text).replace(/[«»]/g, '').trim();
+    if (!cleanText) return;
+    if (speechQueueCount >= 3) {
+      try { window.speechSynthesis.cancel(); } catch (_) { /* ignore */ }
+      speechQueueCount = 0;
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance(cleanText);
+      const voice = pickUruguayanVoice(playerIdx);
+      if (voice) utter.voice = voice;
+      utter.lang = (voice && voice.lang) ? voice.lang : 'es-UY';
+      utter.pitch = 1.0;
+      utter.rate = 1.0;
+      utter.volume = 1;
+
+      speechQueueCount += 1;
+      const done = () => { speechQueueCount = Math.max(0, speechQueueCount - 1); };
+      utter.onend = done;
+      utter.onerror = done;
+
+      window.speechSynthesis.speak(utter);
+    } catch (_) {
+      // Ignore speech synthesis errors on restricted browsers
+    }
+  }
+
   function stopSpeech() {
+    audioQueue = [];
+    isPlayingAudio = false;
+    if (trucoAudio) {
+      try {
+        trucoAudio.onended = null;
+        trucoAudio.onerror = null;
+        trucoAudio.pause();
+        trucoAudio.currentTime = 0;
+      } catch (_) { /* ignore */ }
+    }
     if (!canUseSpeech()) {
       speechQueueCount = 0;
       return;
@@ -303,43 +472,65 @@
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
-  function speakTruco(playerIdx, text, { interrupt = false } = {}) {
-    if (!s.voiceEnabled || !s.stageEl || !text) return;
-    if (!canUseSpeech()) return;
+  function drainAudioQueue() {
+    if (isPlayingAudio || audioQueue.length === 0 || !s.voiceEnabled || !s.stageEl) return;
+    const item = audioQueue.shift();
+    if (!item) return;
 
-    const cleanText = String(text).replace(/[«»]/g, '').trim();
-    if (!cleanText) return;
-
-    if (interrupt || speechQueueCount >= 3) {
-      stopSpeech();
+    if (typeof Audio === 'undefined') {
+      speakFallbackTTS(item.playerIdx, item.fallbackText);
+      drainAudioQueue();
+      return;
     }
 
     try {
-      const utter = new SpeechSynthesisUtterance(cleanText);
-      const voice = pickUruguayanVoice(playerIdx);
-      if (voice) utter.voice = voice;
-      utter.lang = (voice && voice.lang) ? voice.lang : 'es-UY';
-
-      const profile = {
-        0: { pitch: 1.00, rate: 1.04 },
-        1: { pitch: 0.90, rate: 1.02 },
-        2: { pitch: 1.12, rate: 1.06 },
-        3: { pitch: 0.84, rate: 0.98 }
-      }[playerIdx] || { pitch: 1.0, rate: 1.02 };
-
-      utter.pitch = profile.pitch;
-      utter.rate = profile.rate;
-      utter.volume = 1;
-
-      speechQueueCount += 1;
-      const done = () => { speechQueueCount = Math.max(0, speechQueueCount - 1); };
-      utter.onend = done;
-      utter.onerror = done;
-
-      window.speechSynthesis.speak(utter);
+      if (!trucoAudio) trucoAudio = new Audio();
+      isPlayingAudio = true;
+      let fellBack = false;
+      const fallbackAndNext = () => {
+        if (fellBack) return;
+        fellBack = true;
+        isPlayingAudio = false;
+        speakFallbackTTS(item.playerIdx, item.fallbackText);
+        drainAudioQueue();
+      };
+      trucoAudio.onended = () => {
+        isPlayingAudio = false;
+        drainAudioQueue();
+      };
+      trucoAudio.onerror = fallbackAndNext;
+      trucoAudio.src = item.url;
+      trucoAudio.volume = 1;
+      trucoAudio.playbackRate = 1;
+      const playRes = trucoAudio.play();
+      if (playRes && typeof playRes.catch === 'function') {
+        playRes.catch(fallbackAndNext);
+      }
     } catch (_) {
-      // Ignore speech synthesis errors on restricted browsers
+      isPlayingAudio = false;
+      speakFallbackTTS(item.playerIdx, item.fallbackText);
+      drainAudioQueue();
     }
+  }
+
+  function playTrucoClips(playerIdx, clipKeys, { interrupt = false } = {}) {
+    if (!s.voiceEnabled || !s.stageEl || !clipKeys) return;
+    const keys = (Array.isArray(clipKeys) ? clipKeys : [clipKeys]).filter(Boolean);
+    if (keys.length === 0) return;
+
+    if (interrupt || audioQueue.length >= 4) {
+      stopSpeech();
+    }
+
+    const pack = VOICE_PACKS[playerIdx] || 'm1';
+    for (const key of keys) {
+      audioQueue.push({
+        url: `audio/truco/${pack}/${key}.mp3`,
+        fallbackText: clipFallbackText(key),
+        playerIdx
+      });
+    }
+    drainAudioQueue();
   }
 
   function toggleVoice() {
@@ -352,7 +543,7 @@
     if (!s.voiceEnabled) {
       stopSpeech();
     } else {
-      speakTruco(0, '¡Voz uruguaya activada!', { interrupt: true });
+      playTrucoClips(0, 'voz_on', { interrupt: true });
     }
     render();
   }
@@ -429,9 +620,9 @@
       });
       render();
       if (teamIndex === 0) {
-        speakTruco(0, pickPhrase(['¡Ganaste la partida! ¡Qué grande!', '¡Afuera! ¡Ganamos el truco!']), { interrupt: true });
+        playTrucoClips(0, pickPhrase(['gano_vos_1', 'gano_vos_2']), { interrupt: true });
       } else {
-        speakTruco(1, pickPhrase(['¡Ganó la IA! La revancha cuando quieras.', '¡Te gané el truco, che! ¿Vamos otra?']), { interrupt: true });
+        playTrucoClips(1, pickPhrase(['gano_ia_1', 'gano_ia_2']), { interrupt: true });
       }
       return true;
     }
@@ -525,16 +716,16 @@
     if (s.playerCount !== 4 || s.phase !== 'PLAY') return;
     const partnerIdx = 2; // IA Norte
     const labels = {
-      veni:  { short: '«Vení a mí»', desc: 'Tengo carta fuerte; vení conmigo', spoken: ['Vení a mí', 'Vení conmigo'] },
-      voy:   { short: '«Voy a vos»', desc: 'Acompaño tu jugada',               spoken: ['Voy a vos', 'Voy a vos, compañero'] },
-      juga:  { short: '«Jugá»',      desc: 'Jugá tu carta normalmente',        spoken: ['Jugá', 'Jugá nomás'] },
-      grita: { short: '«Gritá»',     desc: 'Considerá cantar Truco / subir',   spoken: ['Gritá', 'Gritá nomás'] }
+      veni:  { short: '«Vení a mí»', desc: 'Tengo carta fuerte; vení conmigo', clips: ['veni_1', 'veni_2'] },
+      voy:   { short: '«Voy a vos»', desc: 'Acompaño tu jugada',               clips: ['voy_1', 'voy_2'] },
+      juga:  { short: '«Jugá»',      desc: 'Jugá tu carta normalmente',        clips: ['juga_1', 'juga_2'] },
+      grita: { short: '«Gritá»',     desc: 'Considerá cantar Truco / subir',   clips: ['grita_1', 'grita_2'] }
     };
     const item = labels[signalType];
     if (!item) return;
 
     showSpeech(partnerIdx, item.short);
-    speakTruco(partnerIdx, pickPhrase(item.spoken));
+    playTrucoClips(partnerIdx, pickPhrase(item.clips));
     RoU.addLog(`<strong>${s.players[partnerIdx].name}</strong> indica: <strong>${item.short}</strong> <em>(${item.desc})</em>.`, 'call');
     render();
   }
@@ -565,16 +756,16 @@
       spokeSignal = true;
       if (rank <= 6) {
         showSpeech(2, '«Vení a mí»');
-        speakTruco(2, pickPhrase(['Vení a mí', 'Vení conmigo']));
+        playTrucoClips(2, pickPhrase(['veni_1', 'veni_2']));
       } else if (currentWinner !== null && teamOf(currentWinner) === 0) {
         showSpeech(2, '«Voy a vos»');
-        speakTruco(2, pickPhrase(['Voy a vos', 'Voy a vos, compañero']));
+        playTrucoClips(2, pickPhrase(['voy_1', 'voy_2']));
       } else if (rank <= 10 && canCallTrucoRaise(0)) {
         showSpeech(2, '«Gritá»');
-        speakTruco(2, pickPhrase(['Gritá', 'Gritá nomás']));
+        playTrucoClips(2, pickPhrase(['grita_1', 'grita_2']));
       } else {
         showSpeech(2, '«Jugá»');
-        speakTruco(2, pickPhrase(['Jugá', 'Jugá nomás']));
+        playTrucoClips(2, pickPhrase(['juga_1', 'juga_2']));
       }
     }
 
@@ -583,16 +774,16 @@
       const rank = getTrucoRank(card);
       if (pieza) {
         if (s.reyReplacedValue !== null && card.value === 12) {
-          speakTruco(playerIdx, pickPhrase(['¡El Rey es pieza!', '¡Ahí va el Rey, pieza!']));
+          playTrucoClips(playerIdx, pickPhrase(['rey_pieza_1', 'rey_pieza_2']));
         } else if (rank === 1) {
-          speakTruco(playerIdx, pickPhrase(['¡Pieza mayor!', '¡Tomá, el dos de la muestra!', '¡Ahí va la brava!']));
+          playTrucoClips(playerIdx, pickPhrase(['pieza_mayor_1', 'pieza_mayor_2', 'pieza_mayor_3']));
         } else {
-          speakTruco(playerIdx, pickPhrase(['¡Pieza!', '¡Ahí va pieza!']));
+          playTrucoClips(playerIdx, pickPhrase(['pieza_1', 'pieza_2']));
         }
       } else if (card.value === 1 && card.suit === 'espadas') {
-        speakTruco(playerIdx, pickPhrase(['¡Ancho de espadas!', '¡Tomá, la mata!']));
+        playTrucoClips(playerIdx, pickPhrase(['ancho_espadas_1', 'ancho_espadas_2']));
       } else if (card.value === 1 && card.suit === 'bastos') {
-        speakTruco(playerIdx, '¡Ancho de bastos!');
+        playTrucoClips(playerIdx, 'ancho_bastos');
       }
     }
 
@@ -646,7 +837,7 @@
       RoU.addLog(`${ordinal} Baza: <strong>Parda</strong> (empate).`, 'call');
       const lastEntry = trick.cards[trick.cards.length - 1];
       const speakerIdx = lastEntry ? lastEntry.playerIdx : s.manoIndex;
-      speakTruco(speakerIdx, pickPhrase(['¡Parda!', '¡Parda la mejor!', '¡Empardamos, che!']));
+      playTrucoClips(speakerIdx, pickPhrase(['parda_1', 'parda_2', 'parda_3']));
     }
 
     const w0 = s.tricks[0].winner;
@@ -699,11 +890,11 @@
     }
 
     showSpeech(playerIdx, '¡FLOR!');
-    speakTruco(
+    playTrucoClips(
       playerIdx,
       wasEnvidoActive
-        ? pickPhrase(['¡Pará, pará! ¡Flor! Anula el envido', '¡Flor! ¡Chau envido!', '¡Flor, che! El envido no va'])
-        : pickPhrase(['¡Flor!', '¡Florcita, che!', '¡Flor en mano!'])
+        ? pickPhrase(['flor_anula_1', 'flor_anula_2'])
+        : pickPhrase(['flor_1', 'flor_2'])
     );
     RoU.addLog(`${s.players[playerIdx].name} canta <strong>¡FLOR!</strong>`, 'call');
 
@@ -738,12 +929,12 @@
 
     if (action === 'flor_compare') {
       showSpeech(playerIdx, '¡Flor!');
-      speakTruco(playerIdx, pickPhrase(['¡Flor también!', '¡Flor! A ver quién tiene más']));
+      playTrucoClips(playerIdx, pickPhrase(['flor_resp_1', 'flor_resp_2']));
       RoU.addLog(`${s.players[playerIdx].name} responde <strong>¡Flor!</strong> (por 3 pts).`, 'call');
       resolveFlorShowdown(3);
     } else if (action === 'con_flor_envido') {
       showSpeech(playerIdx, '¡Con Flor Envido!');
-      speakTruco(playerIdx, pickPhrase(['¡Con Flor Envido!']));
+      playTrucoClips(playerIdx, 'con_flor_envido');
       RoU.addLog(`${s.players[playerIdx].name} sube a <strong>Con Flor Envido</strong> (6 pts).`, 'call');
       s.flor.prevStake = 4;
       s.flor.stake = 6;
@@ -755,7 +946,7 @@
     } else if (action === 'con_flor_falta') {
       const falta = getFaltaPoints();
       showSpeech(playerIdx, '¡Con Flor la Falta!');
-      speakTruco(playerIdx, pickPhrase(['¡Con Flor la Falta!']));
+      playTrucoClips(playerIdx, 'con_flor_falta');
       RoU.addLog(`${s.players[playerIdx].name} sube a <strong>Con Flor la Falta</strong> (${falta} pts).`, 'call');
       s.flor.prevStake = s.flor.level === 2 ? 6 : 4;
       s.flor.stake = falta;
@@ -767,7 +958,7 @@
       checkTurn();
     } else if (action === 'con_flor_me_achico') {
       showSpeech(playerIdx, 'Con Flor me achico');
-      speakTruco(playerIdx, pickPhrase(['Con Flor me achico']));
+      playTrucoClips(playerIdx, 'con_flor_me_achico');
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>Con Flor me achico</strong>.`, 'call');
       s.flor.active = false;
       s.flor.resolved = true;
@@ -775,12 +966,12 @@
       if (!ended) resumeAfterEnvidoOrFlor();
     } else if (action === 'quiero') {
       showSpeech(playerIdx, '¡Quiero!');
-      speakTruco(playerIdx, pickPhrase(['¡Quiero!']));
+      playTrucoClips(playerIdx, 'quiero_1');
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>¡Quiero!</strong>`, 'call');
       resolveFlorShowdown(s.flor.stake);
     } else if (action === 'no_quiero') {
       showSpeech(playerIdx, 'No quiero');
-      speakTruco(playerIdx, pickPhrase(['No quiero']));
+      playTrucoClips(playerIdx, 'no_quiero_1');
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>No quiero</strong>.`, 'call');
       s.flor.active = false;
       s.flor.resolved = true;
@@ -803,18 +994,18 @@
 
     if (manoB.playerIdx !== null) {
       showSpeech(manoB.playerIdx, `${manoB.points}`);
-      speakTruco(manoB.playerIdx, `Tengo ${manoB.points}`);
+      playTrucoClips(manoB.playerIdx, `num_${manoB.points}`);
     }
     if (pieB.playerIdx !== null) {
       if (pieB.points > manoB.points) {
         showSpeech(pieB.playerIdx, `${pieB.points} mejores`);
-        speakTruco(pieB.playerIdx, `${pieB.points}, ¡son mejores!`);
+        playTrucoClips(pieB.playerIdx, [`num_${pieB.points}`, 'son_mejores']);
       } else if (pieB.points < manoB.points) {
         showSpeech(pieB.playerIdx, 'Son buenas');
-        speakTruco(pieB.playerIdx, pickPhrase(['Son buenas']));
+        playTrucoClips(pieB.playerIdx, 'son_buenas');
       } else {
         showSpeech(pieB.playerIdx, `${pieB.points} (gana mano)`);
-        speakTruco(pieB.playerIdx, `${pieB.points} iguales, gana la mano`);
+        playTrucoClips(pieB.playerIdx, [`num_${pieB.points}`, 'iguales_gana_mano']);
       }
     }
 
@@ -839,25 +1030,23 @@
     let stake = 2;
     let level = 1;
     let label = 'Envido';
-    let spoken = pickPhrase(['¡Envido!', '¡Te canto envido!']);
+    let envClip = pickPhrase(['envido_1', 'envido_2']);
     if (mode === 'real') {
       stake = 3;
       level = 3;
       label = 'Real Envido';
-      spoken = pickPhrase(['¡Real envido!']);
+      envClip = 'real_envido';
     } else if (mode === 'falta') {
       stake = getFaltaPoints();
       level = 4;
       label = 'Falta Envido';
-      spoken = pickPhrase(['¡Falta envido!', '¡A todo o nada, falta envido!']);
+      envClip = pickPhrase(['falta_envido_1', 'falta_envido_2']);
     }
 
-    if (pendingTrucoCaller !== null) {
-      spoken = `¡El envido está primero! ${spoken}`;
-    }
+    const envClips = pendingTrucoCaller !== null ? ['envido_primero', envClip] : [envClip];
 
     showSpeech(playerIdx, `¡${label}!`);
-    speakTruco(playerIdx, spoken);
+    playTrucoClips(playerIdx, envClips);
     RoU.addLog(`${s.players[playerIdx].name} canta <strong>${label}</strong> (${stake} pts).`, 'call');
 
     s.envido = {
@@ -883,12 +1072,12 @@
 
     if (action === 'quiero') {
       showSpeech(playerIdx, '¡Quiero!');
-      speakTruco(playerIdx, pickPhrase(['¡Quiero!', '¡Quiero, dale!']));
+      playTrucoClips(playerIdx, pickPhrase(['quiero_1', 'quiero_2']));
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>¡Quiero!</strong>`, 'call');
       resolveEnvidoShowdown();
     } else if (action === 'no_quiero') {
       showSpeech(playerIdx, 'No quiero');
-      speakTruco(playerIdx, pickPhrase(['No quiero', 'No quiero, che', 'Dejá nomás, no quiero']));
+      playTrucoClips(playerIdx, pickPhrase(['no_quiero_1', 'no_quiero_3']));
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>No quiero</strong>.`, 'call');
       s.envido.active = false;
       s.envido.resolved = true;
@@ -896,7 +1085,7 @@
       if (!ended) resumeAfterEnvidoOrFlor();
     } else if (action === 'envido_raise') {
       showSpeech(playerIdx, '¡Envido!');
-      speakTruco(playerIdx, pickPhrase(['¡Envido!', '¡Otro envido!']));
+      playTrucoClips(playerIdx, pickPhrase(['envido_1', 'envido_otro']));
       s.envido.prevStake = s.envido.stake;
       s.envido.stake += 2;
       s.envido.level = 2;
@@ -907,7 +1096,7 @@
       checkTurn();
     } else if (action === 'real_envido') {
       showSpeech(playerIdx, '¡Real Envido!');
-      speakTruco(playerIdx, pickPhrase(['¡Real envido!', '¡Real envido, che!']));
+      playTrucoClips(playerIdx, 'real_envido');
       s.envido.prevStake = s.envido.stake;
       s.envido.stake += 3;
       s.envido.level = 3;
@@ -919,7 +1108,7 @@
     } else if (action === 'falta_envido') {
       const falta = getFaltaPoints();
       showSpeech(playerIdx, '¡Falta Envido!');
-      speakTruco(playerIdx, pickPhrase(['¡Falta envido!']));
+      playTrucoClips(playerIdx, 'falta_envido_1');
       s.envido.prevStake = s.envido.stake;
       s.envido.stake = falta;
       s.envido.level = 4;
@@ -945,18 +1134,18 @@
 
     if (manoB.playerIdx !== null) {
       showSpeech(manoB.playerIdx, `${manoB.points}`);
-      speakTruco(manoB.playerIdx, `${manoB.points}`);
+      playTrucoClips(manoB.playerIdx, `num_${manoB.points}`);
     }
     if (pieB.playerIdx !== null) {
       if (pieB.points > manoB.points) {
         showSpeech(pieB.playerIdx, `${pieB.points} mejores`);
-        speakTruco(pieB.playerIdx, `${pieB.points}, ¡son mejores!`);
+        playTrucoClips(pieB.playerIdx, [`num_${pieB.points}`, 'son_mejores']);
       } else if (pieB.points < manoB.points) {
         showSpeech(pieB.playerIdx, 'Son buenas');
-        speakTruco(pieB.playerIdx, pickPhrase(['Son buenas']));
+        playTrucoClips(pieB.playerIdx, 'son_buenas');
       } else {
         showSpeech(pieB.playerIdx, `${pieB.points} (gana mano)`);
-        speakTruco(pieB.playerIdx, `${pieB.points} iguales, gana la mano`);
+        playTrucoClips(pieB.playerIdx, [`num_${pieB.points}`, 'iguales_gana_mano']);
       }
     }
 
@@ -989,12 +1178,10 @@
     const callName = TRUCO_NAMES[nextLevel];
 
     showSpeech(playerIdx, `¡${callName}!`);
-    const trucoSpoken = nextLevel === 1
-      ? pickPhrase(['¡Truco!', '¡Truco, che!'])
-      : (nextLevel === 2
-        ? pickPhrase(['¡Retruco!'])
-        : pickPhrase(['¡Vale cuatro!']));
-    speakTruco(playerIdx, trucoSpoken);
+    const trucoClip = nextLevel === 1
+      ? pickPhrase(['truco_1', 'truco_2'])
+      : (nextLevel === 2 ? 'retruco' : 'vale_cuatro');
+    playTrucoClips(playerIdx, trucoClip);
     RoU.addLog(`${s.players[playerIdx].name} canta <strong>¡${callName}!</strong> (${nextLevel + 1} pts).`, 'call');
 
     s.truco.prevStake = s.truco.stake;
@@ -1015,7 +1202,7 @@
 
     if (action === 'quiero') {
       showSpeech(playerIdx, '¡Quiero!');
-      speakTruco(playerIdx, pickPhrase(['¡Quiero!', '¡Dale, quiero!']));
+      playTrucoClips(playerIdx, pickPhrase(['quiero_1', 'quiero_2']));
       RoU.addLog(`${s.players[playerIdx].name} acepta: <strong>¡Quiero!</strong>`, 'call');
       s.truco.stake = s.truco.level + 1;
       s.truco.holderOfQuiero = pTeam;
@@ -1025,7 +1212,7 @@
       checkTurn();
     } else if (action === 'no_quiero') {
       showSpeech(playerIdx, 'No quiero');
-      speakTruco(playerIdx, pickPhrase(['No quiero', 'Me achico, no quiero']));
+      playTrucoClips(playerIdx, pickPhrase(['no_quiero_1', 'no_quiero_2']));
       RoU.addLog(`${s.players[playerIdx].name} rechaza: <strong>No quiero</strong>.`, 'call');
       s.truco.pending = false;
       endHand(oppTeam, s.truco.prevStake, `${TRUCO_NAMES[s.truco.level]} no querido`);
@@ -1035,11 +1222,11 @@
       s.truco.level += 1;
       const nextName = TRUCO_NAMES[s.truco.level];
       showSpeech(playerIdx, `¡Quiero ${nextName}!`);
-      speakTruco(
+      playTrucoClips(
         playerIdx,
         s.truco.level === 2
-          ? pickPhrase(['¡Quiero retruco!', '¡Te retruco, che!'])
-          : pickPhrase(['¡Quiero vale cuatro!'])
+          ? pickPhrase(['quiero_retruco_1', 'quiero_retruco_2'])
+          : 'quiero_vale_cuatro'
       );
       RoU.addLog(`${s.players[playerIdx].name} sube a <strong>¡${nextName}!</strong> (${s.truco.level + 1} pts).`, 'call');
       s.truco.caller = playerIdx;
@@ -1053,7 +1240,7 @@
     if (s.phase === 'HAND_OVER' || s.phase === 'MATCH_OVER') return;
     const oppTeam = 1 - teamOf(playerIdx);
     showSpeech(playerIdx, 'Me voy al mazo');
-    speakTruco(playerIdx, pickPhrase(['Me voy al mazo', 'Al mazo nomás, che']));
+    playTrucoClips(playerIdx, pickPhrase(['mazo_1', 'mazo_2']));
     RoU.addLog(`${s.players[playerIdx].name} se va al mazo.`, 'call');
     const pts = s.truco.pending ? s.truco.prevStake : s.truco.stake;
     endHand(oppTeam, pts, 'Se fue al mazo');
@@ -1513,11 +1700,13 @@
     mount: (stageEl) => {
       s.stageEl = stageEl;
       loadVoices();
+      bindAudioUnlock();
       startNewMatch();
     },
     unmount: () => {
       clearTimers();
       stopSpeech();
+      unbindAudioUnlock();
       s.stageEl = null;
     },
     startNewMatch,
