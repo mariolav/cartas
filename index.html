@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#161210" />
+  <link rel="manifest" href="manifest.json" />
   <title>RoU-Cartas — Juegos de Baraja Española</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e472d' stroke='%23facc15' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34'%3E%F0%9F%83%8F%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -205,12 +206,16 @@
     }
 
     /* Fullscreen / Compact Focus Mode (also acts as iOS Safari fallback) */
-    body.focus-mode #log-sidebar {
-      display: none;
+    body.focus-mode {
+      padding: env(safe-area-inset-top, 2px) env(safe-area-inset-right, 2px) env(safe-area-inset-bottom, 2px) env(safe-area-inset-left, 2px);
+      height: 100dvh;
     }
 
-    body.focus-mode {
-      padding: 0.25rem;
+    body.focus-mode header,
+    body.focus-mode main,
+    :fullscreen header,
+    :fullscreen main {
+      max-width: 100% !important;
     }
 
     /* Sprite layer slicing Baraja_española_completa.png (2496x1595 = 12 cols x 5 rows) */
@@ -349,8 +354,8 @@
         <!-- Dynamic Player Count Toggle (e.g., 2P / 3P / 4P) -->
         <div id="player-mode-toggle" class="inline-flex bg-stone-900 border border-stone-700 rounded-lg p-0.5 shrink-0"></div>
 
-        <!-- Mano & Round Meta (inline on desktop) -->
-        <div class="hidden xl:flex items-center gap-1.5 ml-1">
+        <!-- Mano & Round Meta (inline on wide desktop) -->
+        <div class="hidden 2xl:flex items-center gap-1.5 ml-1">
           <span id="header-mano-badge" class="text-[11px] font-semibold text-emerald-300 bg-emerald-950/90 border border-emerald-700/70 px-2 py-0.5 rounded-md">
             Mano: Vos
           </span>
@@ -402,10 +407,10 @@
     </div>
 
     <!-- Center (Multi-Player): 3P/4P Compact Scoreboard -->
-    <div id="scoreboard-multi" class="hidden flex-wrap items-center justify-center gap-1.5 sm:gap-3 bg-stone-900 border border-amber-500/35 rounded-xl px-2 py-1 sm:px-3 sm:py-1.5 shadow-inner w-full lg:w-auto"></div>
+    <div id="scoreboard-multi" class="hidden flex-wrap lg:flex-nowrap items-center justify-center gap-1.5 sm:gap-2 bg-stone-900 border border-amber-500/35 rounded-xl px-2 py-1 sm:px-3 sm:py-1.5 shadow-inner w-full lg:w-auto shrink-0"></div>
 
     <!-- Right (Desktop) / Collapsible Drawer (Mobile via ⚙️): Debug, Rules, Log, Fullscreen, New Game -->
-    <div id="header-controls" class="hidden lg:flex items-center justify-center gap-1.5 flex-wrap pt-1 lg:pt-0 border-t border-stone-800 lg:border-t-0">
+    <div id="header-controls" class="hidden lg:flex items-center justify-center gap-1.5 flex-wrap lg:flex-nowrap pt-1 lg:pt-0 border-t border-stone-800 lg:border-t-0 shrink-0">
       <label class="flex items-center gap-1.5 cursor-pointer bg-stone-800 hover:bg-stone-700/80 border border-stone-600/80 px-2.5 py-1 rounded-xl text-xs font-medium transition">
         <input id="debug-toggle" type="checkbox" class="sr-only peer" />
         <div class="w-8 h-4 bg-stone-600 peer-focus:outline-none rounded-full peer peer-checked:bg-amber-500 relative transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:after:translate-x-4"></div>
