@@ -1,7 +1,7 @@
 /**
  * RoU-Cartas — Shared Core Engine (js/core.js)
  * Provides:
- *  - Spanish deck generators (40-card & 50-card with Comodines)
+ *  - Spanish deck generators (40-card, 48-card, & 50-card with Comodines)
  *  - Wikimedia Baraja Española sprite renderer + custom Comodín SVG
  *  - Modular Game Registry (RoU.registerGame)
  *  - Shared Scoreboard, Log, Rules Modal, and Match-Over Modal helpers
@@ -44,6 +44,16 @@ window.RoU = (function () {
     const deck = [];
     for (const suit of SUITS) {
       for (const value of VALUES_40) {
+        deck.push({ id: cardIdSeq++, suit, value });
+      }
+    }
+    return shuffle(deck);
+  }
+
+  function createDeck48() {
+    const deck = [];
+    for (const suit of SUITS) {
+      for (let value = 1; value <= 12; value++) {
         deck.push({ id: cardIdSeq++, suit, value });
       }
     }
@@ -283,6 +293,231 @@ window.RoU = (function () {
     modal.classList.remove('flex');
   }
 
+  /* ---- Custom Game Menu Metadata & Controller ---- */
+  const GAME_MENU_META = [
+    {
+      id: 'escoba',
+      name: 'Escoba de 15',
+      subtitle: 'Sumá 15 con la mesa',
+      modes: '2P · 4P',
+      hasVoice: false,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 4v2.2M12 17.8V20M4 12h2.2M17.8 12H20"/></svg>'
+    },
+    {
+      id: 'brisca',
+      name: 'Brisca',
+      subtitle: 'Triunfo y bazas',
+      modes: '2P · 4P',
+      hasVoice: false,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 7.5l1.6 3.1 3.4.5-2.5 2.4.6 3.4-3.1-1.6-3.1 1.6.6-3.4-2.5-2.4 3.4-.5L12 7.5z"/></svg>'
+    },
+    {
+      id: 'truco',
+      name: 'Truco Uruguayo',
+      subtitle: 'Muestra, Flor y Envido',
+      modes: '2P · 4P',
+      hasVoice: true,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5-9.5 9.5H5v-5L14.5 4.5z"/><path d="M4.5 19.5l4-4M13 6l5 5"/><path d="M5 4l3 3M9.5 14.5l5 5"/></svg>'
+    },
+    {
+      id: 'conga',
+      name: 'Conga',
+      subtitle: 'Escaleras, tríos y corte',
+      modes: '2P · 4P',
+      hasVoice: false,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6.5" width="9" height="13" rx="1.6" transform="rotate(-10 8 13)"/><rect x="11" y="4.5" width="9.5" height="14" rx="1.6" transform="rotate(8 15.7 11.5)"/></svg>'
+    },
+    {
+      id: 'tuteclasico',
+      name: 'Tute Clásico',
+      subtitle: 'Cantes y bazas',
+      modes: '2P · 4P',
+      hasVoice: false,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5h10v4a5 5 0 0 1-10 0V5z"/><path d="M7 7H4.5a2 2 0 0 0 0 4H7M17 7h2.5a2 2 0 0 1 0 4H17"/><path d="M12 14v4M8.5 19h7"/></svg>'
+    },
+    {
+      id: 'tute',
+      name: 'Tute Cabrero',
+      subtitle: 'Evitá ganar bazas',
+      modes: '3P · 4P',
+      hasVoice: false,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l1.8-9L10 12l2-5 2 5 4.2-4L20 17H4z"/><path d="M5 20h14"/></svg>'
+    },
+    {
+      id: 'mus',
+      name: 'Mus',
+      subtitle: 'Envites en parejas',
+      modes: '4P',
+      hasVoice: false,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5c0-2.2 1.8-4 4-4h2v10H8a4 4 0 0 1-4-4v-2z"/><path d="M20 8.5c0-2.2-1.8-4-4-4h-2v10h2a4 4 0 0 0 4-4v-2z"/><path d="M8 14.5l-1 4.5M16 14.5l1 4.5M6 19h12"/></svg>'
+    },
+    {
+      id: 'desconfio',
+      name: 'Desconfío',
+      subtitle: 'Engaño por palos',
+      modes: '3P · 4P',
+      hasVoice: true,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>'
+    },
+    {
+      id: 'culosucio',
+      name: 'Culo Sucio',
+      subtitle: 'Evitá el As final',
+      modes: '3P · 4P',
+      hasVoice: false,
+      icon: '<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 7.5l3.2 4.5-3.2 4.5L8.8 12 12 7.5z"/></svg>'
+    }
+  ];
+
+  const GAME_MENU_MAP = new Map(GAME_MENU_META.map(m => [m.id, m]));
+  let gameMenuOpen = false;
+  let gameMenuBound = false;
+
+  const VOICE_BADGE_SVG = '<svg viewBox="0 0 24 24" class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  const CHECK_ICON_SVG = '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
+
+  function getMenuOptions() {
+    const list = document.getElementById('game-menu-list');
+    return list ? Array.from(list.querySelectorAll('.game-menu-item')) : [];
+  }
+
+  function syncGameMenuUI(gameId) {
+    const meta = GAME_MENU_MAP.get(gameId) || GAME_MENU_META[0];
+    const iconEl = document.getElementById('game-menu-icon');
+    const labelEl = document.getElementById('game-menu-label');
+    if (iconEl && meta) iconEl.innerHTML = meta.icon;
+    if (labelEl && meta) labelEl.textContent = meta.name;
+
+    getMenuOptions().forEach(btn => {
+      const isActive = btn.dataset.game === gameId;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+  }
+
+  function openGameMenu(focusTarget = null) {
+    const trigger = document.getElementById('game-menu-trigger');
+    const panel = document.getElementById('game-menu-panel');
+    if (!trigger || !panel) return;
+    gameMenuOpen = true;
+    panel.classList.remove('hidden');
+    trigger.classList.add('is-open');
+    trigger.setAttribute('aria-expanded', 'true');
+
+    if (focusTarget) {
+      const opts = getMenuOptions();
+      if (opts.length > 0) {
+        let target = null;
+        if (focusTarget === 'first') target = opts[0];
+        else if (focusTarget === 'last') target = opts[opts.length - 1];
+        else target = opts.find(b => b.dataset.game === activeGameId) || opts[0];
+        if (target && typeof target.focus === 'function') target.focus();
+      }
+    }
+  }
+
+  function closeGameMenu(restoreFocus = false) {
+    const trigger = document.getElementById('game-menu-trigger');
+    const panel = document.getElementById('game-menu-panel');
+    if (!panel || !trigger) return;
+    const wasOpen = gameMenuOpen;
+    gameMenuOpen = false;
+    panel.classList.add('hidden');
+    trigger.classList.remove('is-open');
+    trigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && wasOpen && typeof trigger.focus === 'function') {
+      trigger.focus();
+    }
+  }
+
+  function toggleGameMenu() {
+    if (gameMenuOpen) closeGameMenu(false);
+    else openGameMenu(null);
+  }
+
+  function initGameMenu() {
+    const root = document.getElementById('game-menu');
+    const trigger = document.getElementById('game-menu-trigger');
+    const panel = document.getElementById('game-menu-panel');
+    const list = document.getElementById('game-menu-list');
+    if (!root || !trigger || !panel || !list) return;
+
+    list.innerHTML = GAME_MENU_META.map(item => `
+      <button type="button" role="option" data-game="${item.id}" aria-selected="false" class="game-menu-item">
+        <span class="game-menu-icon-wrap" aria-hidden="true">${item.icon}</span>
+        <span class="min-w-0 flex-1 text-left">
+          <span class="flex items-center gap-1.5">
+            <span class="game-menu-item-title truncate">${item.name}</span>
+            ${item.hasVoice ? `<span class="game-menu-voice" title="Con voz en español del Uruguay">${VOICE_BADGE_SVG}<span>Voz</span></span>` : ''}
+          </span>
+          <span class="game-menu-item-sub block truncate">${item.subtitle}</span>
+        </span>
+        <span class="game-menu-meta shrink-0">${item.modes}</span>
+        <span class="game-menu-check" aria-hidden="true">${CHECK_ICON_SVG}</span>
+      </button>
+    `).join('');
+
+    if (gameMenuBound) return;
+    gameMenuBound = true;
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleGameMenu();
+    });
+
+    trigger.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        openGameMenu('active');
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        openGameMenu('last');
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeGameMenu(false);
+      }
+    });
+
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('.game-menu-item');
+      if (!btn || !btn.dataset.game) return;
+      const targetId = btn.dataset.game;
+      closeGameMenu(false);
+      switchGame(targetId);
+    });
+
+    panel.addEventListener('keydown', (e) => {
+      const opts = getMenuOptions();
+      if (!opts.length) return;
+      const curIdx = opts.indexOf(document.activeElement);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeGameMenu(true);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const next = opts[(curIdx + 1 + opts.length) % opts.length];
+        if (next) next.focus();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prev = opts[(curIdx - 1 + opts.length) % opts.length];
+        if (prev) prev.focus();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        opts[0].focus();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        opts[opts.length - 1].focus();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!gameMenuOpen) return;
+      if (!root.contains(e.target)) closeGameMenu(false);
+    });
+
+    syncGameMenuUI(activeGameId || GAME_MENU_META[0].id);
+  }
+
   /* ---- Game Registry & Lifecycle ---- */
   function registerGame(gameDef) {
     registry.set(gameDef.id, gameDef);
@@ -325,10 +560,12 @@ window.RoU = (function () {
     }
 
     hideMatchOver();
+    closeGameMenu(false);
     activeGameId = gameId;
 
     const sel = document.getElementById('game-selector');
     if (sel && sel.value !== gameId) sel.value = gameId;
+    syncGameMenuUI(gameId);
 
     const stage = document.getElementById('game-stage');
     if (!stage) return;
@@ -353,7 +590,6 @@ window.RoU = (function () {
 
     if (rulesTitle) rulesTitle.textContent = `Reglas — ${game.name}`;
     if (rulesBody) rulesBody.innerHTML = game.rulesHTML || '';
-    renderPlayerModeToggle(game);
 
     try {
       game.mount(stage);
@@ -367,9 +603,12 @@ window.RoU = (function () {
         </div>
       `;
     }
+
+    renderPlayerModeToggle(game);
   }
 
   function init() {
+    initGameMenu();
     const debugToggle = document.getElementById('debug-toggle');
     if (debugToggle) {
       debugToggle.addEventListener('change', (e) => {
@@ -570,6 +809,7 @@ window.RoU = (function () {
     SUIT_LABELS,
     shuffle,
     createDeck40,
+    createDeck48,
     createDeck50,
     cardLabel,
     renderCardFaceHTML,

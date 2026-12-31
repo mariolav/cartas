@@ -159,7 +159,7 @@
         border-radius: 0.8rem !important;
       }
 
-      header button,
+      header button:not(.game-menu-trigger):not(.game-menu-item),
       header select,
       header label {
         min-height: 30px;
@@ -182,27 +182,255 @@
       }
     }
 
-    /* Larger Touch Targets for Phones & Tablets (even if Desktop Site mode is enabled) */
-    @media (pointer: coarse), (max-width: 1024px) {
-      .btn-game {
-        min-height: 42px;
-        padding: 0.5rem 0.9rem !important;
-        font-size: 0.9rem !important;
-        border-radius: 0.85rem !important;
-      }
+    /* Bespoke Walnut & Brass Game Dropdown Menu */
+    .game-menu-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 32px;
+      max-width: 178px;
+      padding: 0.34rem 0.58rem 0.34rem 0.5rem;
+      border-radius: 0.75rem;
+      background: linear-gradient(180deg, #2d2118 0%, #1a130e 100%);
+      border: 1px solid rgba(217, 169, 78, 0.46);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 232, 185, 0.16),
+        0 2px 8px rgba(0, 0, 0, 0.45);
+      color: #fde68a;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    }
 
-      header button,
-      header select,
-      header label {
-        min-height: 32px;
-        font-size: 0.78rem !important;
+    @media (min-width: 640px) {
+      .game-menu-trigger {
+        max-width: 224px;
+        padding: 0.38rem 0.7rem 0.38rem 0.6rem;
+        font-size: 0.8rem;
       }
+    }
 
-      #player-mode-toggle button {
-        min-height: 28px;
-        padding: 0.15rem 0.5rem !important;
-        font-size: 0.72rem !important;
+    .game-menu-trigger:hover {
+      border-color: rgba(245, 198, 98, 0.78);
+      background: linear-gradient(180deg, #37281d 0%, #201711 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 236, 196, 0.22),
+        0 4px 12px rgba(0, 0, 0, 0.55);
+    }
+
+    .game-menu-trigger:focus-visible {
+      outline: none;
+      border-color: #f5c662;
+      box-shadow:
+        0 0 0 2px rgba(245, 198, 98, 0.35),
+        inset 0 1px 0 rgba(255, 236, 196, 0.22);
+    }
+
+    .game-menu-trigger.is-open {
+      border-color: #f5c662;
+      background: linear-gradient(180deg, #3b2b1f 0%, #201711 100%);
+      box-shadow:
+        0 0 0 2px rgba(245, 198, 98, 0.22),
+        inset 0 1px 0 rgba(255, 236, 196, 0.24),
+        0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .game-menu-trigger-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #f5c662;
+      flex-shrink: 0;
+    }
+
+    .game-menu-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(245, 198, 98, 0.78);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+      flex-shrink: 0;
+    }
+
+    .game-menu-trigger.is-open .game-menu-chevron {
+      transform: rotate(180deg);
+      color: #fde68a;
+    }
+
+    .game-menu-panel {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 8px);
+      width: min(344px, calc(100vw - 20px));
+      z-index: 70;
+      border-radius: 1rem;
+      background: linear-gradient(180deg, #271d16 0%, #17110d 100%);
+      border: 1px solid rgba(217, 169, 78, 0.38);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 232, 185, 0.14),
+        0 20px 44px rgba(0, 0, 0, 0.72),
+        0 4px 14px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      transform-origin: top left;
+      animation: gameMenuReveal 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes gameMenuReveal {
+      from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.98);
       }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .game-menu-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.58rem 0.85rem;
+      background: rgba(0, 0, 0, 0.28);
+      border-bottom: 1px solid rgba(217, 169, 78, 0.2);
+    }
+
+    .game-menu-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border-radius: 0.7rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #e7e5e4;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+    }
+
+    .game-menu-item:hover {
+      background: rgba(255, 240, 210, 0.06);
+      border-color: rgba(217, 169, 78, 0.2);
+    }
+
+    .game-menu-item:focus-visible {
+      outline: none;
+      background: rgba(255, 240, 210, 0.08);
+      border-color: rgba(245, 198, 98, 0.55);
+    }
+
+    .game-menu-item.is-active {
+      background: linear-gradient(90deg, rgba(16, 120, 76, 0.38) 0%, rgba(12, 68, 44, 0.18) 100%);
+      border-color: rgba(52, 211, 153, 0.28);
+    }
+
+    .game-menu-item.is-active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 20%;
+      bottom: 20%;
+      width: 3px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #fde68a 0%, #d9a94e 100%);
+    }
+
+    .game-menu-icon-wrap {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.58rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(217, 169, 78, 0.24);
+      color: #e5c172;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .game-menu-item:hover .game-menu-icon-wrap {
+      border-color: rgba(245, 198, 98, 0.48);
+      color: #fde68a;
+    }
+
+    .game-menu-item.is-active .game-menu-icon-wrap {
+      background: rgba(6, 78, 50, 0.65);
+      border-color: rgba(245, 198, 98, 0.5);
+      color: #fef08a;
+    }
+
+    .game-menu-item-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #f5f5f4;
+      line-height: 1.2;
+    }
+
+    .game-menu-item.is-active .game-menu-item-title {
+      color: #fef3c7;
+    }
+
+    .game-menu-item-sub {
+      font-size: 0.68rem;
+      font-weight: 500;
+      color: #a8a29e;
+      line-height: 1.25;
+      margin-top: 1px;
+    }
+
+    .game-menu-item.is-active .game-menu-item-sub {
+      color: #a7f3d0;
+    }
+
+    .game-menu-voice {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.18rem;
+      padding: 0.08rem 0.34rem;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.34);
+      color: #6ee7b7;
+      font-size: 0.59rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    .game-menu-meta {
+      font-size: 0.63rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #d6c5a3;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(217, 169, 78, 0.2);
+      padding: 0.16rem 0.42rem;
+      border-radius: 0.45rem;
+      white-space: nowrap;
+    }
+
+    .game-menu-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1rem;
+      color: #f5c662;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      flex-shrink: 0;
+    }
+
+    .game-menu-item.is-active .game-menu-check {
+      opacity: 1;
+      transform: scale(1);
     }
 
     /* Fullscreen / Compact Focus Mode (also acts as iOS Safari fallback) */
@@ -332,24 +560,30 @@
 <body class="flex flex-col h-[100dvh] overflow-hidden p-1 sm:p-2.5 select-none">
 
   <!-- TOP BAR: Compact 2-row layout on phones, full bar on desktop -->
-  <header class="w-full max-w-[1800px] mx-auto mb-1 sm:mb-2 bg-stone-950/95 border border-amber-500/40 sm:border-2 rounded-xl sm:rounded-2xl px-2 py-1 sm:px-4 sm:py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1 sm:gap-2 shadow-2xl shrink-0">
+  <header class="relative z-40 w-full max-w-[1800px] mx-auto mb-1 sm:mb-2 bg-stone-950/95 border border-amber-500/40 sm:border-2 rounded-xl sm:rounded-2xl px-2 py-1 sm:px-4 sm:py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1 sm:gap-2 shadow-2xl shrink-0">
     <!-- Row 1: Brand (desktop), Game Dropdown, Player Toggle & Mobile Menu Buttons -->
     <div class="flex items-center justify-between gap-1.5 w-full lg:w-auto">
       <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <span class="hidden sm:inline font-display font-bold text-amber-400 text-sm tracking-wide shrink-0">RoU-Cartas</span>
 
-        <!-- Game Selector -->
-        <select id="game-selector" onchange="if (window.RoU) RoU.switchGame(this.value)" class="bg-stone-900 text-amber-200 border border-amber-500/50 rounded-xl px-2 py-1 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer max-w-[155px] sm:max-w-none truncate">
-          <option value="escoba">🧹 Escoba de 15</option>
-          <option value="brisca">🃏 Brisca</option>
-          <option value="truco">⚔️ Truco Uruguayo</option>
-          <option value="conga">🎴 Conga</option>
-          <option value="tuteclasico">🏅 Tute Clásico</option>
-          <option value="tute">👑 Tute Cabrero</option>
-          <option value="mus">🎭 Mus</option>
-          <option value="desconfio">🤥 Desconfío</option>
-          <option value="culosucio">🍑 Culo Sucio</option>
-        </select>
+        <!-- Custom Game Selector -->
+        <div id="game-menu" class="relative shrink-0">
+          <button id="game-menu-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="game-menu-panel" aria-label="Seleccionar juego" class="game-menu-trigger">
+            <span id="game-menu-icon" class="game-menu-trigger-icon" aria-hidden="true"></span>
+            <span id="game-menu-label" class="truncate">Escoba de 15</span>
+            <span id="game-menu-chevron" class="game-menu-chevron" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </span>
+          </button>
+
+          <div id="game-menu-panel" class="game-menu-panel hidden" role="dialog" aria-label="Elegir juego">
+            <div class="game-menu-header">
+              <span class="font-display text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300/90">Juegos de Baraja Española</span>
+              <span class="text-[10px] font-semibold text-stone-400">9 juegos</span>
+            </div>
+            <div id="game-menu-list" role="listbox" class="p-1.5 space-y-0.5 max-h-[min(72dvh,470px)] overflow-y-auto custom-scroll"></div>
+          </div>
+        </div>
 
         <!-- Dynamic Player Count Toggle (e.g., 2P / 3P / 4P) -->
         <div id="player-mode-toggle" class="inline-flex bg-stone-900 border border-stone-700 rounded-lg p-0.5 shrink-0"></div>

@@ -1871,7 +1871,7 @@
         <strong>«Voy a vos»</strong>: acompaño tu jugada.<br/>
         <strong>«Jugá»</strong>: jugá tu carta normalmente.<br/>
         <strong>«Gritá»</strong>: considerá cantar Truco o subir la apuesta.<br/>
-        Usá el botón <strong>🔊 Voz UY</strong> junto a tu mano para activar o silenciar la voz en español del Uruguay (exclusiva de Truco Uruguayo).</p>
+        Usá el botón <strong>🔊 Voz UY</strong> junto a tu mano para activar o silenciar la voz en español del Uruguay.</p>
       </div>
       <div>
         <h3 class="text-amber-300 font-bold mb-1">3. Jerarquía, Flor, Envido y Truco</h3>
@@ -1881,6 +1881,7 @@
     `,
     mount: (stageEl) => {
       s.stageEl = stageEl;
+      s.playerCount = 2;
       loadVoices();
       bindAudioUnlock();
       preloadCoreClips();
