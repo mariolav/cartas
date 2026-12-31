@@ -318,14 +318,26 @@
   const MALE_VOICE_RE = /\b(mateo|tom[aá]s|diego|jorge|juan|carlos|[aá]lvaro|pablo|ra[uú]l|emilio|dar[ií]o|rodrigo|alonso|andr[eé]s|enrique|antonio|miguel|male|hombre|es-us-x-sfb|es-es-x-eef|es-us-x-esf)\b/i;
   const FEMALE_VOICE_RE = /\b(valentina|elena|sabina|helena|m[oó]nica|paulina|luc[ií]a|sof[ií]a|dalia|elvira|camila|paloma|salom[eé]|laura|mar[ií]a|female|mujer)\b/i;
 
+  let audioCtx = null;
+  let activeSource = null;
+  const bufferCache = new Map();
+  const bufferInflight = new Map();
   let trucoAudio = null;
   let audioQueue = [];
   let isPlayingAudio = false;
+  let activePlayToken = 0;
+  let audioWatchdog = null;
   let audioUnlockBound = false;
   let audioUnlocked = false;
   let speechVoices = [];
   let speechQueueCount = 0;
   let voicesListenerBound = false;
+
+  const PRELOAD_CLIPS = [
+    'truco_1', 'truco_2', 'retruco', 'quiero_retruco_1', 'vale_cuatro', 'quiero_vale_cuatro',
+    'envido_1', 'envido_2', 'real_envido', 'falta_envido_1', 'flor_1',
+    'quiero_1', 'quiero_2', 'no_quiero_1', 'mazo_1', 'son_buenas', 'son_mejores', 'voz_on'
+  ];
 
   function clipFallbackText(key) {
     if (key in CLIP_TEXT) return CLIP_TEXT[key];
@@ -336,22 +348,96 @@
     return '';
   }
 
-  function unlockAudioHandler() {
-    if (audioUnlocked || typeof Audio === 'undefined') return;
-    try {
-      if (!trucoAudio) trucoAudio = new Audio();
-      if (!trucoAudio.src) {
-        trucoAudio.preload = 'auto';
+  function canUseWebAudio() {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+    if (window.location && window.location.protocol === 'file:') return false;
+    return !!(window.AudioContext || window.webkitAudioContext);
+  }
+
+  function ensureAudioContext() {
+    if (!canUseWebAudio()) return null;
+    if (!audioCtx) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      } catch (_) {
+        audioCtx = null;
       }
-      audioUnlocked = true;
+    }
+    return audioCtx;
+  }
+
+  function loadAudioBuffer(url) {
+    if (bufferCache.has(url)) return Promise.resolve(bufferCache.get(url));
+    if (bufferInflight.has(url)) return bufferInflight.get(url);
+    const ctx = ensureAudioContext();
+    if (!ctx) return Promise.resolve(null);
+
+    const p = fetch(url)
+      .then(resp => (resp && resp.ok ? resp.arrayBuffer() : null))
+      .then(arrBuf => {
+        if (!arrBuf) return null;
+        return ctx.decodeAudioData(arrBuf.slice(0));
+      })
+      .then(decoded => {
+        if (decoded) bufferCache.set(url, decoded);
+        return decoded || null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        bufferInflight.delete(url);
+      });
+    bufferInflight.set(url, p);
+    return p;
+  }
+
+  function preloadCoreClips() {
+    if (!s.voiceEnabled || !canUseWebAudio()) return;
+    if (!ensureAudioContext()) return;
+    for (const pack of ['m1', 'm2']) {
+      for (const key of PRELOAD_CLIPS) {
+        loadAudioBuffer(`audio/truco/${pack}/${key}.mp3`);
+      }
+    }
+  }
+
+  function unlockAudioHandler() {
+    try {
+      const ctx = ensureAudioContext();
+      if (ctx) {
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          const r = ctx.resume();
+          if (r && typeof r.then === 'function') {
+            r.then(() => {
+              if (ctx.state === 'running') {
+                audioUnlocked = true;
+                unbindAudioUnlock();
+                preloadCoreClips();
+              }
+            }).catch(() => {});
+          }
+        } else if (ctx.state === 'running') {
+          audioUnlocked = true;
+          unbindAudioUnlock();
+          preloadCoreClips();
+        }
+      } else if (typeof Audio !== 'undefined') {
+        if (!trucoAudio) {
+          trucoAudio = new Audio();
+          trucoAudio.preload = 'auto';
+        }
+        audioUnlocked = true;
+        unbindAudioUnlock();
+      }
     } catch (_) { /* ignore */ }
-    unbindAudioUnlock();
   }
 
   function bindAudioUnlock() {
     if (audioUnlockBound || audioUnlocked || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     audioUnlockBound = true;
     document.addEventListener('pointerdown', unlockAudioHandler, { capture: true, passive: true });
+    document.addEventListener('touchstart', unlockAudioHandler, { capture: true, passive: true });
+    document.addEventListener('click', unlockAudioHandler, { capture: true, passive: true });
     document.addEventListener('keydown', unlockAudioHandler, { capture: true, passive: true });
   }
 
@@ -359,6 +445,8 @@
     if (!audioUnlockBound || typeof document === 'undefined' || typeof document.removeEventListener !== 'function') return;
     audioUnlockBound = false;
     document.removeEventListener('pointerdown', unlockAudioHandler, { capture: true });
+    document.removeEventListener('touchstart', unlockAudioHandler, { capture: true });
+    document.removeEventListener('click', unlockAudioHandler, { capture: true });
     document.removeEventListener('keydown', unlockAudioHandler, { capture: true });
   }
 
@@ -447,8 +535,19 @@
   }
 
   function stopSpeech() {
+    activePlayToken += 1;
+    clearTimeout(audioWatchdog);
+    audioWatchdog = null;
     audioQueue = [];
     isPlayingAudio = false;
+    if (activeSource) {
+      try {
+        activeSource.onended = null;
+        activeSource.stop();
+        activeSource.disconnect();
+      } catch (_) { /* ignore */ }
+      activeSource = null;
+    }
     if (trucoAudio) {
       try {
         trucoAudio.onended = null;
@@ -472,45 +571,120 @@
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
-  function drainAudioQueue() {
-    if (isPlayingAudio || audioQueue.length === 0 || !s.voiceEnabled || !s.stageEl) return;
-    const item = audioQueue.shift();
-    if (!item) return;
+  function finishAudioPlayback(token) {
+    if (token !== activePlayToken) return;
+    clearTimeout(audioWatchdog);
+    audioWatchdog = null;
+    isPlayingAudio = false;
+    drainAudioQueue();
+  }
 
+  function playViaHTMLAudio(item, token) {
+    if (token !== activePlayToken || !s.voiceEnabled || !s.stageEl) return;
     if (typeof Audio === 'undefined') {
       speakFallbackTTS(item.playerIdx, item.fallbackText);
-      drainAudioQueue();
+      finishAudioPlayback(token);
       return;
     }
 
     try {
       if (!trucoAudio) trucoAudio = new Audio();
-      isPlayingAudio = true;
-      let fellBack = false;
-      const fallbackAndNext = () => {
-        if (fellBack) return;
-        fellBack = true;
-        isPlayingAudio = false;
+      let settled = false;
+      const fallbackOnce = (err) => {
+        if (settled || token !== activePlayToken) return;
+        settled = true;
+        if (err && err.name === 'AbortError') return;
         speakFallbackTTS(item.playerIdx, item.fallbackText);
-        drainAudioQueue();
+        finishAudioPlayback(token);
       };
       trucoAudio.onended = () => {
-        isPlayingAudio = false;
-        drainAudioQueue();
+        if (settled || token !== activePlayToken) return;
+        settled = true;
+        finishAudioPlayback(token);
       };
-      trucoAudio.onerror = fallbackAndNext;
+      trucoAudio.onerror = () => fallbackOnce(null);
+      trucoAudio.pause();
       trucoAudio.src = item.url;
+      try { trucoAudio.currentTime = 0; } catch (_) { /* ignore */ }
       trucoAudio.volume = 1;
       trucoAudio.playbackRate = 1;
       const playRes = trucoAudio.play();
       if (playRes && typeof playRes.catch === 'function') {
-        playRes.catch(fallbackAndNext);
+        playRes.catch(fallbackOnce);
       }
-    } catch (_) {
-      isPlayingAudio = false;
+    } catch (err) {
+      if (token !== activePlayToken) return;
       speakFallbackTTS(item.playerIdx, item.fallbackText);
-      drainAudioQueue();
+      finishAudioPlayback(token);
     }
+  }
+
+  function startDecodedBuffer(ctx, buf, item, token) {
+    if (token !== activePlayToken || !s.voiceEnabled || !s.stageEl) return;
+    if (!buf || !ctx) {
+      playViaHTMLAudio(item, token);
+      return;
+    }
+    const startNode = () => {
+      if (token !== activePlayToken || !s.voiceEnabled || !s.stageEl) return;
+      if (ctx.state !== 'running') {
+        playViaHTMLAudio(item, token);
+        return;
+      }
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        activeSource = src;
+        src.onended = () => {
+          if (activeSource === src) activeSource = null;
+          finishAudioPlayback(token);
+        };
+        src.start(0);
+      } catch (_) {
+        playViaHTMLAudio(item, token);
+      }
+    };
+
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      ctx.resume().then(startNode).catch(() => playViaHTMLAudio(item, token));
+    } else {
+      startNode();
+    }
+  }
+
+  function drainAudioQueue() {
+    if (isPlayingAudio || audioQueue.length === 0 || !s.voiceEnabled || !s.stageEl) return;
+    const item = audioQueue.shift();
+    if (!item) return;
+
+    const token = ++activePlayToken;
+    isPlayingAudio = true;
+    clearTimeout(audioWatchdog);
+    audioWatchdog = setTimeout(() => {
+      if (token !== activePlayToken) return;
+      if (activeSource) {
+        try { activeSource.onended = null; activeSource.stop(); } catch (_) { /* ignore */ }
+        activeSource = null;
+      }
+      finishAudioPlayback(token);
+    }, 6500);
+
+    const ctx = ensureAudioContext();
+    if (ctx) {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().catch(() => {});
+      }
+      const cached = bufferCache.get(item.url);
+      if (cached) {
+        startDecodedBuffer(ctx, cached, item, token);
+      } else {
+        loadAudioBuffer(item.url).then(buf => startDecodedBuffer(ctx, buf, item, token));
+      }
+      return;
+    }
+
+    playViaHTMLAudio(item, token);
   }
 
   function playTrucoClips(playerIdx, clipKeys, { interrupt = false } = {}) {
@@ -518,8 +692,15 @@
     const keys = (Array.isArray(clipKeys) ? clipKeys : [clipKeys]).filter(Boolean);
     if (keys.length === 0) return;
 
-    if (interrupt || audioQueue.length >= 4) {
+    // Human interactions run inside a user gesture: ensure audio context is unlocked right away
+    if (playerIdx === 0) {
+      unlockAudioHandler();
+    }
+
+    if (interrupt) {
       stopSpeech();
+    } else if (audioQueue.length + keys.length > 10) {
+      audioQueue.splice(0, audioQueue.length + keys.length - 10);
     }
 
     const pack = VOICE_PACKS[playerIdx] || 'm1';
@@ -543,6 +724,7 @@
     if (!s.voiceEnabled) {
       stopSpeech();
     } else {
+      preloadCoreClips();
       playTrucoClips(0, 'voz_on', { interrupt: true });
     }
     render();
@@ -620,9 +802,9 @@
       });
       render();
       if (teamIndex === 0) {
-        playTrucoClips(0, pickPhrase(['gano_vos_1', 'gano_vos_2']), { interrupt: true });
+        playTrucoClips(0, pickPhrase(['gano_vos_1', 'gano_vos_2']));
       } else {
-        playTrucoClips(1, pickPhrase(['gano_ia_1', 'gano_ia_2']), { interrupt: true });
+        playTrucoClips(1, pickPhrase(['gano_ia_1', 'gano_ia_2']));
       }
       return true;
     }
@@ -1701,6 +1883,7 @@
       s.stageEl = stageEl;
       loadVoices();
       bindAudioUnlock();
+      preloadCoreClips();
       startNewMatch();
     },
     unmount: () => {
