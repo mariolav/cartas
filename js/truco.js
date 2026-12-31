@@ -352,7 +352,7 @@
     if (!s.voiceEnabled) {
       stopSpeech();
     } else {
-      speakTruco(0, '¡Voz uruguaya activada, bo!', { interrupt: true });
+      speakTruco(0, '¡Voz uruguaya activada!', { interrupt: true });
     }
     render();
   }
@@ -429,9 +429,9 @@
       });
       render();
       if (teamIndex === 0) {
-        speakTruco(0, pickPhrase(['¡Ganaste la partida, bo! ¡Qué grande!', '¡Afuera! ¡Ganamos el truco, bo!']), { interrupt: true });
+        speakTruco(0, pickPhrase(['¡Ganaste la partida! ¡Qué grande!', '¡Afuera! ¡Ganamos el truco!']), { interrupt: true });
       } else {
-        speakTruco(1, pickPhrase(['¡Ganó la IA! La revancha cuando quieras, bo.', '¡Te gané el truco, che! ¿Vamos otra?']), { interrupt: true });
+        speakTruco(1, pickPhrase(['¡Ganó la IA! La revancha cuando quieras.', '¡Te gané el truco, che! ¿Vamos otra?']), { interrupt: true });
       }
       return true;
     }
@@ -525,10 +525,10 @@
     if (s.playerCount !== 4 || s.phase !== 'PLAY') return;
     const partnerIdx = 2; // IA Norte
     const labels = {
-      veni:  { short: '«Vení a mí»', desc: 'Tengo carta fuerte; vení conmigo', spoken: ['Vení a mí', 'Vení conmigo, bo'] },
+      veni:  { short: '«Vení a mí»', desc: 'Tengo carta fuerte; vení conmigo', spoken: ['Vení a mí', 'Vení conmigo'] },
       voy:   { short: '«Voy a vos»', desc: 'Acompaño tu jugada',               spoken: ['Voy a vos', 'Voy a vos, compañero'] },
       juga:  { short: '«Jugá»',      desc: 'Jugá tu carta normalmente',        spoken: ['Jugá', 'Jugá nomás'] },
-      grita: { short: '«Gritá»',     desc: 'Considerá cantar Truco / subir',   spoken: ['Gritá', 'Gritá nomás, bo'] }
+      grita: { short: '«Gritá»',     desc: 'Considerá cantar Truco / subir',   spoken: ['Gritá', 'Gritá nomás'] }
     };
     const item = labels[signalType];
     if (!item) return;
@@ -565,13 +565,13 @@
       spokeSignal = true;
       if (rank <= 6) {
         showSpeech(2, '«Vení a mí»');
-        speakTruco(2, pickPhrase(['Vení a mí', 'Vení conmigo, bo']));
+        speakTruco(2, pickPhrase(['Vení a mí', 'Vení conmigo']));
       } else if (currentWinner !== null && teamOf(currentWinner) === 0) {
         showSpeech(2, '«Voy a vos»');
         speakTruco(2, pickPhrase(['Voy a vos', 'Voy a vos, compañero']));
       } else if (rank <= 10 && canCallTrucoRaise(0)) {
         showSpeech(2, '«Gritá»');
-        speakTruco(2, pickPhrase(['Gritá', 'Gritá nomás, bo']));
+        speakTruco(2, pickPhrase(['Gritá', 'Gritá nomás']));
       } else {
         showSpeech(2, '«Jugá»');
         speakTruco(2, pickPhrase(['Jugá', 'Jugá nomás']));
@@ -583,11 +583,11 @@
       const rank = getTrucoRank(card);
       if (pieza) {
         if (s.reyReplacedValue !== null && card.value === 12) {
-          speakTruco(playerIdx, pickPhrase(['¡El Rey es pieza, bo!', '¡Ahí va el Rey, pieza!']));
+          speakTruco(playerIdx, pickPhrase(['¡El Rey es pieza!', '¡Ahí va el Rey, pieza!']));
         } else if (rank === 1) {
-          speakTruco(playerIdx, pickPhrase(['¡Pieza mayor, bo!', '¡Tomá, el dos de la muestra!', '¡Ahí va la brava!']));
+          speakTruco(playerIdx, pickPhrase(['¡Pieza mayor!', '¡Tomá, el dos de la muestra!', '¡Ahí va la brava!']));
         } else {
-          speakTruco(playerIdx, pickPhrase(['¡Pieza!', '¡Ahí va pieza, bo!']));
+          speakTruco(playerIdx, pickPhrase(['¡Pieza!', '¡Ahí va pieza!']));
         }
       } else if (card.value === 1 && card.suit === 'espadas') {
         speakTruco(playerIdx, pickPhrase(['¡Ancho de espadas!', '¡Tomá, la mata!']));
@@ -646,7 +646,7 @@
       RoU.addLog(`${ordinal} Baza: <strong>Parda</strong> (empate).`, 'call');
       const lastEntry = trick.cards[trick.cards.length - 1];
       const speakerIdx = lastEntry ? lastEntry.playerIdx : s.manoIndex;
-      speakTruco(speakerIdx, pickPhrase(['¡Parda!', '¡Parda la mejor, bo!', '¡Empardamos, che!']));
+      speakTruco(speakerIdx, pickPhrase(['¡Parda!', '¡Parda la mejor!', '¡Empardamos, che!']));
     }
 
     const w0 = s.tricks[0].winner;
@@ -702,8 +702,8 @@
     speakTruco(
       playerIdx,
       wasEnvidoActive
-        ? pickPhrase(['¡Pará, pará! ¡Flor! Anula el envido', '¡Flor, bo! ¡Chau envido!', '¡Flor, che! El envido no va'])
-        : pickPhrase(['¡Flor!', '¡Flor, bo!', '¡Florcita, che!', '¡Flor en mano!'])
+        ? pickPhrase(['¡Pará, pará! ¡Flor! Anula el envido', '¡Flor! ¡Chau envido!', '¡Flor, che! El envido no va'])
+        : pickPhrase(['¡Flor!', '¡Florcita, che!', '¡Flor en mano!'])
     );
     RoU.addLog(`${s.players[playerIdx].name} canta <strong>¡FLOR!</strong>`, 'call');
 
@@ -738,12 +738,12 @@
 
     if (action === 'flor_compare') {
       showSpeech(playerIdx, '¡Flor!');
-      speakTruco(playerIdx, pickPhrase(['¡Flor también!', '¡Flor, bo! A ver quién tiene más']));
+      speakTruco(playerIdx, pickPhrase(['¡Flor también!', '¡Flor! A ver quién tiene más']));
       RoU.addLog(`${s.players[playerIdx].name} responde <strong>¡Flor!</strong> (por 3 pts).`, 'call');
       resolveFlorShowdown(3);
     } else if (action === 'con_flor_envido') {
       showSpeech(playerIdx, '¡Con Flor Envido!');
-      speakTruco(playerIdx, pickPhrase(['¡Con Flor Envido!', '¡Con Flor Envido, bo!']));
+      speakTruco(playerIdx, pickPhrase(['¡Con Flor Envido!']));
       RoU.addLog(`${s.players[playerIdx].name} sube a <strong>Con Flor Envido</strong> (6 pts).`, 'call');
       s.flor.prevStake = 4;
       s.flor.stake = 6;
@@ -755,7 +755,7 @@
     } else if (action === 'con_flor_falta') {
       const falta = getFaltaPoints();
       showSpeech(playerIdx, '¡Con Flor la Falta!');
-      speakTruco(playerIdx, pickPhrase(['¡Con Flor la Falta!', '¡Con Flor la Falta, bo!']));
+      speakTruco(playerIdx, pickPhrase(['¡Con Flor la Falta!']));
       RoU.addLog(`${s.players[playerIdx].name} sube a <strong>Con Flor la Falta</strong> (${falta} pts).`, 'call');
       s.flor.prevStake = s.flor.level === 2 ? 6 : 4;
       s.flor.stake = falta;
@@ -767,7 +767,7 @@
       checkTurn();
     } else if (action === 'con_flor_me_achico') {
       showSpeech(playerIdx, 'Con Flor me achico');
-      speakTruco(playerIdx, pickPhrase(['Con Flor me achico', 'Con Flor me achico, bo']));
+      speakTruco(playerIdx, pickPhrase(['Con Flor me achico']));
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>Con Flor me achico</strong>.`, 'call');
       s.flor.active = false;
       s.flor.resolved = true;
@@ -775,12 +775,12 @@
       if (!ended) resumeAfterEnvidoOrFlor();
     } else if (action === 'quiero') {
       showSpeech(playerIdx, '¡Quiero!');
-      speakTruco(playerIdx, pickPhrase(['¡Quiero!', '¡Quiero, bo!']));
+      speakTruco(playerIdx, pickPhrase(['¡Quiero!']));
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>¡Quiero!</strong>`, 'call');
       resolveFlorShowdown(s.flor.stake);
     } else if (action === 'no_quiero') {
       showSpeech(playerIdx, 'No quiero');
-      speakTruco(playerIdx, pickPhrase(['No quiero', 'No quiero, bo']));
+      speakTruco(playerIdx, pickPhrase(['No quiero']));
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>No quiero</strong>.`, 'call');
       s.flor.active = false;
       s.flor.resolved = true;
@@ -811,7 +811,7 @@
         speakTruco(pieB.playerIdx, `${pieB.points}, ¡son mejores!`);
       } else if (pieB.points < manoB.points) {
         showSpeech(pieB.playerIdx, 'Son buenas');
-        speakTruco(pieB.playerIdx, pickPhrase(['Son buenas', 'Son buenas, bo']));
+        speakTruco(pieB.playerIdx, pickPhrase(['Son buenas']));
       } else {
         showSpeech(pieB.playerIdx, `${pieB.points} (gana mano)`);
         speakTruco(pieB.playerIdx, `${pieB.points} iguales, gana la mano`);
@@ -839,17 +839,17 @@
     let stake = 2;
     let level = 1;
     let label = 'Envido';
-    let spoken = pickPhrase(['¡Envido!', '¡Envido, bo!', '¡Te canto envido!']);
+    let spoken = pickPhrase(['¡Envido!', '¡Te canto envido!']);
     if (mode === 'real') {
       stake = 3;
       level = 3;
       label = 'Real Envido';
-      spoken = pickPhrase(['¡Real envido!', '¡Real envido, bo!']);
+      spoken = pickPhrase(['¡Real envido!']);
     } else if (mode === 'falta') {
       stake = getFaltaPoints();
       level = 4;
       label = 'Falta Envido';
-      spoken = pickPhrase(['¡Falta envido!', '¡Falta envido, bo!', '¡A todo o nada, falta envido!']);
+      spoken = pickPhrase(['¡Falta envido!', '¡A todo o nada, falta envido!']);
     }
 
     if (pendingTrucoCaller !== null) {
@@ -883,7 +883,7 @@
 
     if (action === 'quiero') {
       showSpeech(playerIdx, '¡Quiero!');
-      speakTruco(playerIdx, pickPhrase(['¡Quiero!', '¡Quiero, bo!', '¡Quiero, dale!']));
+      speakTruco(playerIdx, pickPhrase(['¡Quiero!', '¡Quiero, dale!']));
       RoU.addLog(`${s.players[playerIdx].name} dice <strong>¡Quiero!</strong>`, 'call');
       resolveEnvidoShowdown();
     } else if (action === 'no_quiero') {
@@ -896,7 +896,7 @@
       if (!ended) resumeAfterEnvidoOrFlor();
     } else if (action === 'envido_raise') {
       showSpeech(playerIdx, '¡Envido!');
-      speakTruco(playerIdx, pickPhrase(['¡Envido!', '¡Envido, bo!', '¡Otro envido!']));
+      speakTruco(playerIdx, pickPhrase(['¡Envido!', '¡Otro envido!']));
       s.envido.prevStake = s.envido.stake;
       s.envido.stake += 2;
       s.envido.level = 2;
@@ -919,7 +919,7 @@
     } else if (action === 'falta_envido') {
       const falta = getFaltaPoints();
       showSpeech(playerIdx, '¡Falta Envido!');
-      speakTruco(playerIdx, pickPhrase(['¡Falta envido!', '¡Falta envido, bo!']));
+      speakTruco(playerIdx, pickPhrase(['¡Falta envido!']));
       s.envido.prevStake = s.envido.stake;
       s.envido.stake = falta;
       s.envido.level = 4;
@@ -953,7 +953,7 @@
         speakTruco(pieB.playerIdx, `${pieB.points}, ¡son mejores!`);
       } else if (pieB.points < manoB.points) {
         showSpeech(pieB.playerIdx, 'Son buenas');
-        speakTruco(pieB.playerIdx, pickPhrase(['Son buenas', 'Son buenas, bo']));
+        speakTruco(pieB.playerIdx, pickPhrase(['Son buenas']));
       } else {
         showSpeech(pieB.playerIdx, `${pieB.points} (gana mano)`);
         speakTruco(pieB.playerIdx, `${pieB.points} iguales, gana la mano`);
@@ -990,10 +990,10 @@
 
     showSpeech(playerIdx, `¡${callName}!`);
     const trucoSpoken = nextLevel === 1
-      ? pickPhrase(['¡Truco!', '¡Truco, bo!', '¡Truco, che!'])
+      ? pickPhrase(['¡Truco!', '¡Truco, che!'])
       : (nextLevel === 2
-        ? pickPhrase(['¡Retruco!', '¡Retruco, bo!'])
-        : pickPhrase(['¡Vale cuatro!', '¡Vale cuatro, bo!']));
+        ? pickPhrase(['¡Retruco!'])
+        : pickPhrase(['¡Vale cuatro!']));
     speakTruco(playerIdx, trucoSpoken);
     RoU.addLog(`${s.players[playerIdx].name} canta <strong>¡${callName}!</strong> (${nextLevel + 1} pts).`, 'call');
 
@@ -1015,7 +1015,7 @@
 
     if (action === 'quiero') {
       showSpeech(playerIdx, '¡Quiero!');
-      speakTruco(playerIdx, pickPhrase(['¡Quiero!', '¡Quiero, bo!', '¡Dale, quiero!']));
+      speakTruco(playerIdx, pickPhrase(['¡Quiero!', '¡Dale, quiero!']));
       RoU.addLog(`${s.players[playerIdx].name} acepta: <strong>¡Quiero!</strong>`, 'call');
       s.truco.stake = s.truco.level + 1;
       s.truco.holderOfQuiero = pTeam;
@@ -1025,7 +1025,7 @@
       checkTurn();
     } else if (action === 'no_quiero') {
       showSpeech(playerIdx, 'No quiero');
-      speakTruco(playerIdx, pickPhrase(['No quiero', 'No quiero, bo', 'Me achico, no quiero']));
+      speakTruco(playerIdx, pickPhrase(['No quiero', 'Me achico, no quiero']));
       RoU.addLog(`${s.players[playerIdx].name} rechaza: <strong>No quiero</strong>.`, 'call');
       s.truco.pending = false;
       endHand(oppTeam, s.truco.prevStake, `${TRUCO_NAMES[s.truco.level]} no querido`);
@@ -1038,8 +1038,8 @@
       speakTruco(
         playerIdx,
         s.truco.level === 2
-          ? pickPhrase(['¡Quiero retruco!', '¡Quiero retruco, bo!', '¡Te retruco, che!'])
-          : pickPhrase(['¡Quiero vale cuatro!', '¡Quiero vale cuatro, bo!'])
+          ? pickPhrase(['¡Quiero retruco!', '¡Te retruco, che!'])
+          : pickPhrase(['¡Quiero vale cuatro!'])
       );
       RoU.addLog(`${s.players[playerIdx].name} sube a <strong>¡${nextName}!</strong> (${s.truco.level + 1} pts).`, 'call');
       s.truco.caller = playerIdx;
@@ -1053,7 +1053,7 @@
     if (s.phase === 'HAND_OVER' || s.phase === 'MATCH_OVER') return;
     const oppTeam = 1 - teamOf(playerIdx);
     showSpeech(playerIdx, 'Me voy al mazo');
-    speakTruco(playerIdx, pickPhrase(['Me voy al mazo', 'Me voy al mazo, bo', 'Al mazo nomás, che']));
+    speakTruco(playerIdx, pickPhrase(['Me voy al mazo', 'Al mazo nomás, che']));
     RoU.addLog(`${s.players[playerIdx].name} se va al mazo.`, 'call');
     const pts = s.truco.pending ? s.truco.prevStake : s.truco.stake;
     endHand(oppTeam, pts, 'Se fue al mazo');
