@@ -209,6 +209,82 @@
     return bestMoves;
   }
 
+  function findBestHandLayoffPlan(hand, tableMelds) {
+    if (!hand || hand.length === 0 || !tableMelds || tableMelds.length === 0) return [];
+
+    const baseSol = solveHand(hand);
+    if (baseSol.deadwoodPts === 0) return [];
+
+    const n = hand.length;
+    const solCache = new Map();
+    const getRemSol = (mask) => {
+      if (solCache.has(mask)) return solCache.get(mask);
+      const rem = [];
+      for (let b = 0; b < n; b++) {
+        if (mask & (1 << b)) rem.push(hand[b]);
+      }
+      const sol = solveHand(rem);
+      solCache.set(mask, sol);
+      return sol;
+    };
+
+    const orderedIdx = hand
+      .map((_, i) => i)
+      .sort((a, b) => cardPoints(hand[b]) - cardPoints(hand[a]));
+
+    const simMelds = tableMelds.map(m => ({ id: m.id, type: m.type, cards: [...m.cards] }));
+    const assignment = Array(n).fill(-1);
+    const visited = new Set();
+    let bestPts = baseSol.deadwoodPts;
+    let bestDwLen = baseSol.deadwood.length;
+    let bestMoves = [];
+    const currentMoves = [];
+
+    const dfs = (remMask) => {
+      if (visited.size > 6000) return;
+      const key = assignment.join(',');
+      if (visited.has(key)) return;
+      visited.add(key);
+
+      if (currentMoves.length > 0) {
+        const remSol = getRemSol(remMask);
+        const improves =
+          remSol.deadwoodPts < bestPts ||
+          (remSol.deadwoodPts === bestPts && remSol.deadwood.length < bestDwLen) ||
+          (remSol.deadwoodPts === bestPts && remSol.deadwood.length === bestDwLen && bestMoves.length > 0 && currentMoves.length < bestMoves.length);
+        if (improves) {
+          bestPts = remSol.deadwoodPts;
+          bestDwLen = remSol.deadwood.length;
+          bestMoves = [...currentMoves];
+        }
+        if (remSol.deadwoodPts === 0 && bestMoves.length > 0 && currentMoves.length >= bestMoves.length) {
+          return;
+        }
+      }
+
+      for (const ci of orderedIdx) {
+        if (assignment[ci] !== -1) continue;
+        const card = hand[ci];
+        for (let mi = 0; mi < simMelds.length; mi++) {
+          if (canAddCardToMeld(simMelds[mi], card)) {
+            assignment[ci] = mi;
+            simMelds[mi].cards.push(card);
+            currentMoves.push({ cardId: card.id, meldId: simMelds[mi].id });
+
+            dfs(remMask & ~(1 << ci));
+
+            currentMoves.pop();
+            simMelds[mi].cards.pop();
+            assignment[ci] = -1;
+          }
+        }
+      }
+    };
+
+    dfs((1 << n) - 1);
+    return bestMoves;
+  }
+
   function solveHand(cards) {
     const n = cards.length;
     const validMelds = [];
@@ -393,27 +469,60 @@
     checkTurn();
   }
 
-  function getPlayableLooseCards(playerIdx) {
+  function allPlayersExposed() {
+    return !!s.layoff && s.layoff.circle.every(p => s.layoff.exposed[p]);
+  }
+
+  function exposePlayerMelds(playerIdx) {
+    if (!s.layoff || s.layoff.exposed[playerIdx]) return;
+    const sol = solveHand(s.layoff.handByPlayer[playerIdx] || []);
+    s.layoff.initialMeldCounts[playerIdx] = sol.melds.length;
+    sol.melds.forEach((m, idx) => {
+      s.layoff.tableMelds.push({
+        id: s.layoff.nextMeldId++,
+        ownerIdx: playerIdx,
+        ownerMeldNum: idx + 1,
+        type: m.type,
+        cards: [...m.cards],
+        addedBy: {}
+      });
+      s.layoff.tableVersion += 1;
+    });
+    if (sol.melds.length > 0) s.layoff.idleStreak = 0;
+    s.layoff.handByPlayer[playerIdx] = [...sol.deadwood].sort((a, b) => cardPoints(a) - cardPoints(b));
+    s.layoff.exposed[playerIdx] = true;
+  }
+
+  function getPlayableLayoffCards(playerIdx) {
     if (!s.layoff) return [];
-    const loose = s.layoff.looseByPlayer[playerIdx] || [];
-    return loose
+    const cards = s.layoff.handByPlayer[playerIdx] || [];
+    return cards
       .filter(c => s.layoff.tableMelds.some(m => canAddCardToMeld(m, c)))
       .sort((a, b) => cardPoints(b) - cardPoints(a));
   }
 
+  function getOptimalLayoffPlan(playerIdx) {
+    if (!s.layoff) return [];
+    const cards = s.layoff.handByPlayer[playerIdx] || [];
+    if (s.layoff.exposed[playerIdx]) {
+      return findBestLayoffPlan(cards, s.layoff.tableMelds);
+    }
+    return findBestHandLayoffPlan(cards, s.layoff.tableMelds);
+  }
+
   function applyLayoffMove(playerIdx, cardId, meldId) {
     if (!s.layoff) return null;
-    const loose = s.layoff.looseByPlayer[playerIdx];
-    if (!loose) return null;
-    const cardIdx = loose.findIndex(c => c.id === cardId);
+    const cards = s.layoff.handByPlayer[playerIdx];
+    if (!cards) return null;
+    const cardIdx = cards.findIndex(c => c.id === cardId);
     const meld = s.layoff.tableMelds.find(m => m.id === meldId);
     if (cardIdx < 0 || !meld) return null;
 
-    const card = loose[cardIdx];
+    const card = cards[cardIdx];
     if (!canAddCardToMeld(meld, card)) return null;
 
     const beforeLabel = formatMeldLabel(meld);
-    loose.splice(cardIdx, 1);
+    cards.splice(cardIdx, 1);
     meld.cards.push(card);
     meld.addedBy[card.id] = playerIdx;
     s.layoff.laidOffByPlayer[playerIdx].push({
@@ -421,6 +530,8 @@
       meldId,
       meldOwnerIdx: meld.ownerIdx
     });
+    s.layoff.turnMadeMove = true;
+    s.layoff.tableVersion += 1;
 
     RoU.addLog(
       `${playerIdx === 0 ? 'Vos acomodaste' : `${pName(playerIdx)} acomodó`} <strong>${RoU.cardLabel(card)}</strong> en <strong>${beforeLabel}</strong> (${pName(meld.ownerIdx)}).`,
@@ -431,8 +542,23 @@
 
   function advanceLayoffTurn() {
     if (s.phase !== 'LAYOFF' || !s.layoff) return;
-    s.layoff.turnPos += 1;
-    s.layoff.selectedLooseId = null;
+    const curP = s.layoff.circle[s.layoff.cursor];
+    exposePlayerMelds(curP);
+
+    if (s.layoff.turnMadeMove) {
+      s.layoff.idleStreak = 0;
+    } else {
+      s.layoff.idleStreak += 1;
+    }
+
+    if (allPlayersExposed() && s.layoff.idleStreak >= s.layoff.circle.length) {
+      finalizeRound();
+      return;
+    }
+
+    s.layoff.cursor = (s.layoff.cursor + 1) % s.layoff.circle.length;
+    s.layoff.selectedCardId = null;
+    s.layoff.turnMadeMove = false;
     s.layoff.advancing = false;
     runLayoffStep();
   }
@@ -440,6 +566,8 @@
   function executeAILayoffStep(playerIdx, plan, stepIdx) {
     if (s.phase !== 'LAYOFF' || !s.layoff) return;
     if (stepIdx >= plan.length) {
+      exposePlayerMelds(playerIdx);
+      render();
       s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 500);
       return;
     }
@@ -450,78 +578,97 @@
     }
     render();
     if (stepIdx + 1 >= plan.length) {
-      s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 550);
+      exposePlayerMelds(playerIdx);
+      render();
+      s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 500);
     } else {
-      s.layoffTimer = setTimeout(() => executeAILayoffStep(playerIdx, plan, stepIdx + 1), 550);
+      s.layoffTimer = setTimeout(() => executeAILayoffStep(playerIdx, plan, stepIdx + 1), 500);
     }
   }
 
   function runLayoffStep() {
     if (s.phase !== 'LAYOFF' || !s.layoff) return;
-    if (s.layoff.turnPos >= s.layoff.order.length) {
-      finalizeRound();
-      return;
-    }
 
-    const p = s.layoff.order[s.layoff.turnPos];
-    s.turnIndex = p;
-    s.layoff.advancing = false;
+    while (true) {
+      const p = s.layoff.circle[s.layoff.cursor];
+      const isExposed = !!s.layoff.exposed[p];
+      let plan = getOptimalLayoffPlan(p);
+      if (p === 0 && isExposed && s.layoff.humanDeclinedAtVersion === s.layoff.tableVersion) {
+        plan = [];
+      }
 
-    if (p === 0) {
-      const playable = getPlayableLooseCards(0);
-      if (playable.length === 0) {
-        s.layoff.selectedLooseId = null;
-        s.layoff.advancing = true;
-        render();
-        s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 650);
-      } else {
-        if (!playable.some(c => c.id === s.layoff.selectedLooseId)) {
-          s.layoff.selectedLooseId = playable[0].id;
+      if (isExposed && plan.length === 0) {
+        s.layoff.idleStreak += 1;
+        if (allPlayersExposed() && s.layoff.idleStreak >= s.layoff.circle.length) {
+          finalizeRound();
+          return;
         }
-        render();
+        s.layoff.cursor = (s.layoff.cursor + 1) % s.layoff.circle.length;
+        continue;
       }
+
+      s.turnIndex = p;
+      s.layoff.turnMadeMove = false;
+      s.layoff.advancing = false;
+
+      if (p === 0) {
+        if (plan.length === 0) {
+          exposePlayerMelds(0);
+          s.layoff.selectedCardId = null;
+          s.layoff.advancing = true;
+          render();
+          s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 550);
+          return;
+        }
+        s.layoff.selectedCardId = plan[0].cardId;
+        render();
+        return;
+      }
+
+      s.layoff.advancing = true;
+      render();
+      s.layoffTimer = setTimeout(() => {
+        if (s.phase !== 'LAYOFF' || !s.layoff) return;
+        const aiPlan = getOptimalLayoffPlan(p);
+        if (aiPlan.length === 0) {
+          const hadMelds = s.layoff.tableMelds.length;
+          exposePlayerMelds(p);
+          showSpeech(p, s.layoff.tableMelds.length > hadMelds ? 'Bajo juego' : 'No acomodo');
+          render();
+          s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 500);
+        } else {
+          executeAILayoffStep(p, aiPlan, 0);
+        }
+      }, 700);
       return;
     }
-
-    s.layoff.advancing = true;
-    render();
-    s.layoffTimer = setTimeout(() => {
-      if (s.phase !== 'LAYOFF' || !s.layoff) return;
-      const plan = findBestLayoffPlan(s.layoff.looseByPlayer[p], s.layoff.tableMelds);
-      if (plan.length === 0) {
-        showSpeech(p, 'No acomodo');
-        render();
-        s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 500);
-      } else {
-        executeAILayoffStep(p, plan, 0);
-      }
-    }, 750);
   }
 
   function selectLayoffCard(cardId) {
     if (s.phase !== 'LAYOFF' || !s.layoff || s.layoff.advancing) return;
-    if (s.layoff.order[s.layoff.turnPos] !== 0) return;
-    const playable = getPlayableLooseCards(0);
+    if (s.layoff.circle[s.layoff.cursor] !== 0) return;
+    const playable = getPlayableLayoffCards(0);
     if (!playable.some(c => c.id === cardId)) return;
-    s.layoff.selectedLooseId = cardId;
+    s.layoff.selectedCardId = cardId;
     render();
   }
 
   function layoffCardToMeld(meldId) {
     if (s.phase !== 'LAYOFF' || !s.layoff || s.layoff.advancing) return;
-    if (s.layoff.order[s.layoff.turnPos] !== 0) return;
-    const selectedId = s.layoff.selectedLooseId;
+    if (s.layoff.circle[s.layoff.cursor] !== 0) return;
+    const selectedId = s.layoff.selectedCardId;
     if (selectedId === null) return;
 
     const applied = applyLayoffMove(0, selectedId, meldId);
     if (!applied) return;
 
-    const remainingPlayable = getPlayableLooseCards(0);
-    if (remainingPlayable.length > 0) {
-      s.layoff.selectedLooseId = remainingPlayable[0].id;
+    const nextPlan = getOptimalLayoffPlan(0);
+    if (nextPlan.length > 0) {
+      s.layoff.selectedCardId = nextPlan[0].cardId;
       render();
     } else {
-      s.layoff.selectedLooseId = null;
+      exposePlayerMelds(0);
+      s.layoff.selectedCardId = null;
       s.layoff.advancing = true;
       render();
       s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 550);
@@ -530,12 +677,13 @@
 
   function autoLayoffHuman() {
     if (s.phase !== 'LAYOFF' || !s.layoff || s.layoff.advancing) return;
-    if (s.layoff.order[s.layoff.turnPos] !== 0) return;
-    const plan = findBestLayoffPlan(s.layoff.looseByPlayer[0], s.layoff.tableMelds);
+    if (s.layoff.circle[s.layoff.cursor] !== 0) return;
+    const plan = getOptimalLayoffPlan(0);
     for (const move of plan) {
       applyLayoffMove(0, move.cardId, move.meldId);
     }
-    s.layoff.selectedLooseId = null;
+    exposePlayerMelds(0);
+    s.layoff.selectedCardId = null;
     s.layoff.advancing = true;
     render();
     s.layoffTimer = setTimeout(() => advanceLayoffTurn(), 550);
@@ -543,7 +691,9 @@
 
   function finishHumanLayoff() {
     if (s.phase !== 'LAYOFF' || !s.layoff || s.layoff.advancing) return;
-    if (s.layoff.order[s.layoff.turnPos] !== 0) return;
+    if (s.layoff.circle[s.layoff.cursor] !== 0) return;
+    exposePlayerMelds(0);
+    s.layoff.humanDeclinedAtVersion = s.layoff.tableVersion;
     s.layoff.advancing = true;
     advanceLayoffTurn();
   }
@@ -553,21 +703,33 @@
     if (!lo) return;
     clearTimers();
 
-    s.scores[lo.cutter] += lo.cutterDelta;
+    for (const p of lo.circle) {
+      exposePlayerMelds(p);
+    }
 
+    const cutterRem = lo.handByPlayer[lo.cutter] || [];
+    const cutterFinalDelta = lo.isCongaReal
+      ? 0
+      : (lo.cutterInitialDeadwoodPts === 0
+        ? -10
+        : cutterRem.reduce((sum, c) => sum + cardPoints(c), 0));
+    s.scores[lo.cutter] += cutterFinalDelta;
+
+    const cutterLaidOffCount = (lo.laidOffByPlayer[lo.cutter] || []).length;
     const results = [{
       idx: lo.cutter,
       isCutter: true,
-      delta: lo.cutterDelta,
+      delta: cutterFinalDelta,
       meldsCount: lo.initialMeldCounts[lo.cutter] || 0,
-      laidOffCount: 0,
-      deadwoodCount: (lo.looseByPlayer[lo.cutter] || []).length,
+      laidOffCount: cutterLaidOffCount,
+      deadwoodCount: cutterRem.length,
       newlyEliminated: false
     }];
 
     const logSummaries = [];
-    for (const oppIdx of lo.order) {
-      const rem = lo.looseByPlayer[oppIdx] || [];
+    for (const oppIdx of lo.circle) {
+      if (oppIdx === lo.cutter) continue;
+      const rem = lo.handByPlayer[oppIdx] || [];
       const oppPts = lo.isCongaReal ? 0 : rem.reduce((sum, c) => sum + cardPoints(c), 0);
       if (!lo.isCongaReal) s.scores[oppIdx] += oppPts;
 
@@ -605,12 +767,12 @@
     s.lastShowdown = {
       cutter: lo.cutter,
       cutLabel: lo.cutLabel,
-      cutterDelta: lo.cutterDelta,
+      cutterDelta: cutterFinalDelta,
       isCongaReal: lo.isCongaReal,
-      cutterDeadwood: lo.looseByPlayer[lo.cutter] || [],
-      cutterDeadwoodPts: lo.cutterDeadwoodPts,
+      cutterDeadwood: cutterRem,
+      cutterDeadwoodPts: cutterFinalDelta < 0 ? 0 : cutterFinalDelta,
       tableMelds: lo.tableMelds,
-      looseByPlayer: lo.looseByPlayer,
+      looseByPlayer: lo.handByPlayer,
       laidOffByPlayer: lo.laidOffByPlayer,
       results
     };
@@ -618,7 +780,7 @@
     s.phase = 'ROUND_OVER';
 
     RoU.addLog(
-      `<strong>${pName(lo.cutter)} ${lo.cutLabel}</strong> (${lo.cutterDelta >= 0 ? '+' : ''}${lo.cutterDelta} pts). ${logSummaries.join(' | ')}`,
+      `<strong>${pName(lo.cutter)} ${lo.cutLabel}</strong> (${cutterFinalDelta >= 0 ? '+' : ''}${cutterFinalDelta} pts${cutterLaidOffCount ? `, acom. ${cutterLaidOffCount}` : ''}). ${logSummaries.join(' | ')}`,
       lo.cutter === 0 ? 'win' : 'ai'
     );
 
@@ -667,18 +829,15 @@
     s.selectedIndex = null;
     clearTimers();
 
-    let cutterDelta = cutterSol.deadwoodPts;
     let cutLabel = `Cortó con ${cutterSol.deadwoodPts} pts`;
     if (cutterSol.isCongaReal) {
       cutLabel = '¡CONGA REAL! (Escalera de 7 pura)';
-      cutterDelta = 0;
     } else if (cutterSol.deadwoodPts === 0) {
       cutLabel = '¡Cerró con -10!';
-      cutterDelta = -10;
     }
 
     if (playerIdx !== 0) {
-      showSpeech(playerIdx, cutterSol.isCongaReal ? '¡CONGA REAL!' : (cutterDelta === -10 ? '¡Corto con -10!' : `¡Corto con ${cutterDelta}!`));
+      showSpeech(playerIdx, cutterSol.isCongaReal ? '¡CONGA REAL!' : (cutterSol.deadwoodPts === 0 ? '¡Corto con -10!' : `¡Corto con ${cutterSol.deadwoodPts}!`));
     }
 
     const activeOrder = [];
@@ -690,52 +849,62 @@
 
     const tableMelds = [];
     let nextMeldId = 1;
-    const initialMeldCounts = {};
-    const looseByPlayer = {};
-    const laidOffByPlayer = {};
+    const exposed = { [playerIdx]: true };
+    const handByPlayer = {
+      [playerIdx]: [...cutterSol.deadwood].sort((a, b) => cardPoints(a) - cardPoints(b))
+    };
+    const initialMeldCounts = { [playerIdx]: cutterSol.melds.length };
+    const laidOffByPlayer = { [playerIdx]: [] };
 
-    for (const p of [playerIdx, ...activeOrder]) {
-      const sol = (p === playerIdx) ? cutterSol : solveHand(s.hands[p]);
-      initialMeldCounts[p] = sol.melds.length;
-      looseByPlayer[p] = [...sol.deadwood].sort((a, b) => cardPoints(a) - cardPoints(b));
-      laidOffByPlayer[p] = [];
-      sol.melds.forEach((m, idx) => {
-        tableMelds.push({
-          id: nextMeldId++,
-          ownerIdx: p,
-          ownerMeldNum: idx + 1,
-          type: m.type,
-          cards: [...m.cards],
-          addedBy: {}
-        });
+    cutterSol.melds.forEach((m, idx) => {
+      tableMelds.push({
+        id: nextMeldId++,
+        ownerIdx: playerIdx,
+        ownerMeldNum: idx + 1,
+        type: m.type,
+        cards: [...m.cards],
+        addedBy: {}
       });
+    });
+
+    for (const oppIdx of activeOrder) {
+      exposed[oppIdx] = false;
+      handByPlayer[oppIdx] = [...s.hands[oppIdx]];
+      initialMeldCounts[oppIdx] = 0;
+      laidOffByPlayer[oppIdx] = [];
     }
 
     s.layoff = {
       cutter: playerIdx,
       cutLabel,
-      cutterDelta,
+      cutterInitialDeadwoodPts: cutterSol.deadwoodPts,
       isCongaReal: cutterSol.isCongaReal,
-      cutterDeadwoodPts: cutterSol.deadwoodPts,
       tableMelds,
+      nextMeldId,
+      tableVersion: 0,
+      humanDeclinedAtVersion: -1,
+      exposed,
+      handByPlayer,
       initialMeldCounts,
-      looseByPlayer,
       laidOffByPlayer,
-      order: activeOrder,
-      turnPos: 0,
-      selectedLooseId: null,
+      circle: [...activeOrder, playerIdx],
+      cursor: 0,
+      idleStreak: 0,
+      turnMadeMove: false,
+      selectedCardId: null,
       advancing: false
     };
 
     if (cutterSol.isCongaReal || cutterSol.deadwoodPts === 0 || activeOrder.length === 0) {
+      for (const oppIdx of activeOrder) exposePlayerMelds(oppIdx);
       finalizeRound();
       return;
     }
 
     s.phase = 'LAYOFF';
-    s.turnIndex = activeOrder[0];
+    s.turnIndex = s.layoff.circle[0];
     RoU.addLog(
-      `<strong>${pName(playerIdx)} ${cutLabel}</strong> — Todos bajan sus juegos. Comienza el acomode en sentido horario (empieza <strong>${pName(activeOrder[0])}</strong>).`,
+      `<strong>${pName(playerIdx)} ${cutLabel}</strong> — Comienza el acomode en sentido horario (empieza <strong>${pName(s.layoff.circle[0])}</strong>).`,
       playerIdx === 0 ? 'win' : 'ai'
     );
     render();
@@ -834,16 +1003,23 @@
       roundText: `Ronda #${s.roundNumber}`
     });
 
+    const isRoundEnd = s.phase === 'ROUND_OVER' || s.phase === 'MATCH_OVER';
+    const cutterIdx = isRoundEnd && s.lastShowdown ? s.lastShowdown.cutter : -1;
+
     if (s.playerCount === 2) {
       RoU.renderScoreboard2P({
         p0Name: 'VOS',
         p0Score: s.scores[0],
         p0Target: `/${CONGA_LIMIT}`,
-        p0Sub: s.eliminated[0] ? 'Eliminado' : (s.turnIndex === 0 ? 'Tu turno' : 'Activo'),
+        p0Sub: s.eliminated[0]
+          ? 'Eliminado'
+          : (isRoundEnd ? (cutterIdx === 0 ? 'Cortó' : 'Fin ronda') : (s.turnIndex === 0 ? (s.phase === 'LAYOFF' ? 'Acomodando' : 'Tu turno') : 'Activo')),
         p1Name: 'IA',
         p1Score: s.scores[1],
         p1Target: `/${CONGA_LIMIT}`,
-        p1Sub: s.eliminated[1] ? 'Eliminado' : (s.turnIndex === 1 ? 'Turno IA' : 'Activo'),
+        p1Sub: s.eliminated[1]
+          ? 'Eliminado'
+          : (isRoundEnd ? (cutterIdx === 1 ? 'Cortó' : 'Fin ronda') : (s.turnIndex === 1 ? (s.phase === 'LAYOFF' ? 'Acomodando' : 'Turno IA') : 'Activo')),
         extra1: `Límite: <strong>${CONGA_LIMIT} pts</strong>`,
         extra2: `Corte: ≤ ${CONGA_CUT_MAX} pts`
       });
@@ -853,7 +1029,7 @@
           name: pName(i),
           score: s.scores[i],
           target: `/${CONGA_LIMIT}`,
-          active: s.turnIndex === i && s.phase !== 'ROUND_OVER' && s.phase !== 'MATCH_OVER',
+          active: s.turnIndex === i && !isRoundEnd,
           eliminated: s.eliminated[i]
         }))
       );
@@ -862,19 +1038,23 @@
 
   function renderAISeatHTML(playerIdx, mini = false) {
     const isRoundEnd = s.phase === 'ROUND_OVER' || s.phase === 'MATCH_OVER';
-    const activeShowdown = s.phase === 'LAYOFF' ? s.layoff : (isRoundEnd ? s.lastShowdown : null);
+    const isLayoff = s.phase === 'LAYOFF' && !!s.layoff;
+    const activeShowdown = isLayoff ? s.layoff : (isRoundEnd ? s.lastShowdown : null);
     const isTurn = s.turnIndex === playerIdx && !isRoundEnd;
     const isElim = s.eliminated[playerIdx];
     const hand = s.hands[playerIdx] || [];
-    const revealAI = RoU.debugMode || isRoundEnd;
+    const isUnexposedLayoff = isLayoff && !s.layoff.exposed[playerIdx];
+    const revealAI = RoU.debugMode || isRoundEnd || isUnexposedLayoff;
     const speech = s.speeches[playerIdx] || '';
 
     let cardsHTML = '';
     let debugText = '';
     if (isElim && hand.length === 0) {
       cardsHTML = `<span class="text-[10px] text-stone-400 italic">Eliminado</span>`;
-    } else if (activeShowdown) {
-      const loose = activeShowdown.looseByPlayer[playerIdx] || [];
+    } else if (activeShowdown && !isUnexposedLayoff) {
+      const loose = isLayoff
+        ? (s.layoff.handByPlayer[playerIdx] || [])
+        : (activeShowdown.looseByPlayer[playerIdx] || []);
       const loosePts = loose.reduce((sum, c) => sum + cardPoints(c), 0);
       if (loose.length === 0) {
         cardsHTML = `<span class="text-[10px] font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/40 px-2 py-0.5 rounded-full">0 sueltas (0 pts)</span>`;
@@ -887,7 +1067,8 @@
       }
       if (RoU.debugMode) debugText = `Sueltas: ${loosePts} pts`;
     } else if (revealAI) {
-      const sol = solveHand(hand);
+      const srcHand = isUnexposedLayoff ? (s.layoff.handByPlayer[playerIdx] || []) : hand;
+      const sol = solveHand(srcHand);
       const meldMap = new Map();
       const orderedCards = [];
       sol.melds.forEach((m, mIdx) => {
@@ -936,18 +1117,18 @@
   function renderTableMeldsPanelHTML(data, interactiveHuman) {
     const isLayoff = s.phase === 'LAYOFF';
     const cutterName = pName(data.cutter);
-    const selectedCard = (interactiveHuman && data.selectedLooseId !== null)
-      ? (data.looseByPlayer[0] || []).find(c => c.id === data.selectedLooseId) || null
+    const selectedCard = (interactiveHuman && data.selectedCardId !== null)
+      ? (data.handByPlayer[0] || []).find(c => c.id === data.selectedCardId) || null
       : null;
 
     const headerRightHTML = isLayoff
       ? `<div class="flex items-center gap-1 flex-wrap">
-          ${data.order.map((pIdx, pos) => {
-            if (pos < data.turnPos) {
-              return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">${pShortName(pIdx)} ✓</span>`;
-            }
-            if (pos === data.turnPos) {
+          ${data.circle.map((pIdx, pos) => {
+            if (pos === data.cursor) {
               return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-400 text-stone-950 shadow">▶ ${pShortName(pIdx)}</span>`;
+            }
+            if (data.exposed[pIdx]) {
+              return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">${pShortName(pIdx)} ✓</span>`;
             }
             return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-stone-800 text-stone-400 border border-stone-700">${pShortName(pIdx)}</span>`;
           }).join('')}
@@ -974,7 +1155,7 @@
               const addedBy = m.addedBy && m.addedBy[c.id];
               const hasAdded = addedBy !== undefined;
               const topBadge = hasAdded
-                ? `<span class="absolute top-0.5 right-0.5 bg-amber-400 text-stone-950 text-[6.5px] font-extrabold px-0.5 py-0.5 rounded shadow leading-none">+${pShortName(addedBy)}</span>`
+                ? `<span class="absolute bottom-0.5 left-0.5 bg-amber-400 text-stone-950 text-[6.5px] font-extrabold px-0.5 py-0.5 rounded shadow leading-none">+${pShortName(addedBy)}</span>`
                 : '';
               return RoU.renderCardFaceHTML(c, {
                 mini: true,
@@ -1032,10 +1213,11 @@
     const isRoundEnd = s.phase === 'ROUND_OVER' || s.phase === 'MATCH_OVER';
     const isLayoff = s.phase === 'LAYOFF' && !!s.layoff;
     const activeShowdown = isLayoff ? s.layoff : (isRoundEnd ? s.lastShowdown : null);
-    const currentLayoffPlayer = isLayoff ? s.layoff.order[s.layoff.turnPos] : null;
+    const currentLayoffPlayer = isLayoff ? s.layoff.circle[s.layoff.cursor] : null;
     const isHumanLayoffTurn = isLayoff && !s.layoff.advancing && currentLayoffPlayer === 0 && !s.eliminated[0];
-    const humanPlayableLayoff = isHumanLayoffTurn ? getPlayableLooseCards(0) : [];
+    const humanPlayableLayoff = isHumanLayoffTurn ? getPlayableLayoffCards(0) : [];
     const humanPlayableIds = new Set(humanPlayableLayoff.map(c => c.id));
+    const humanUnexposedInLayoff = isLayoff && !s.layoff.exposed[0];
 
     const canDraw = s.phase === 'DRAW' && s.turnIndex === 0 && !s.eliminated[0];
     const mazoHTML = RoU.renderCardBackHTML(true, false, canDraw ? 'playable ring-2 ring-emerald-400/80' : '', canDraw ? 'onclick="window._congaDrawDeck()"' : '');
@@ -1067,11 +1249,48 @@
     let humanHandHTML = '';
     let dwBadgePts = evalSol.deadwoodPts;
     let dwBadgeCongaReal = evalSol.isCongaReal;
+    let humanAreaLabel = activeShowdown && !humanUnexposedInLayoff ? 'Tus Sueltas' : 'Tu Mano';
 
     if (s.eliminated[0]) {
       humanHandHTML = `<div class="text-xs text-rose-200/90 bg-rose-950/60 border border-rose-500/40 px-4 py-2 rounded-xl">Quedaste eliminado (&gt;100 pts). Observando el resto de la partida...</div>`;
+    } else if (humanUnexposedInLayoff) {
+      const myCards = s.layoff.handByPlayer[0] || [];
+      const mySol = solveHand(myCards);
+      dwBadgePts = mySol.deadwoodPts;
+      dwBadgeCongaReal = mySol.isCongaReal;
+
+      const myMeldMap = new Map();
+      const orderedMyCards = [];
+      mySol.melds.forEach((m, idx) => {
+        orderMeldCards(m).forEach(c => {
+          myMeldMap.set(c.id, idx + 1);
+          orderedMyCards.push(c);
+        });
+      });
+      orderedMyCards.push(...[...mySol.deadwood].sort((a, b) => cardPoints(a) - cardPoints(b)));
+
+      humanHandHTML = orderedMyCards.map(card => {
+        const mNum = myMeldMap.get(card.id) || 0;
+        const isPlayable = isHumanLayoffTurn && humanPlayableIds.has(card.id);
+        const isSel = isPlayable && s.layoff.selectedCardId === card.id;
+        const extra = isPlayable
+          ? (isSel ? 'card-selected' : 'ring-2 ring-emerald-400/90')
+          : (mNum ? 'opacity-80' : 'opacity-60 ring-1 ring-rose-400/60');
+        const badge = mNum
+          ? `<span class="absolute top-0.5 right-0.5 ${mNum === 1 ? 'bg-emerald-400' : 'bg-sky-400'} text-stone-950 text-[7px] font-extrabold px-1 py-0.5 rounded shadow leading-none">J${mNum}</span>`
+          : '';
+        return RoU.renderCardFaceHTML(card, {
+          small: true,
+          playable: isPlayable,
+          extraClass: extra,
+          topBadge: badge,
+          onClickAttr: isPlayable ? `onclick="window._congaSelectLayoff(${card.id})"` : ''
+        });
+      }).join('');
     } else if (activeShowdown) {
-      const myLoose = activeShowdown.looseByPlayer[0] || [];
+      const myLoose = isLayoff
+        ? (s.layoff.handByPlayer[0] || [])
+        : (activeShowdown.looseByPlayer[0] || []);
       dwBadgePts = myLoose.reduce((sum, c) => sum + cardPoints(c), 0);
       dwBadgeCongaReal = !!(activeShowdown.isCongaReal && activeShowdown.cutter === 0);
 
@@ -1080,7 +1299,7 @@
       } else {
         humanHandHTML = myLoose.map(card => {
           const isPlayable = isHumanLayoffTurn && humanPlayableIds.has(card.id);
-          const isSel = isPlayable && s.layoff.selectedLooseId === card.id;
+          const isSel = isPlayable && s.layoff.selectedCardId === card.id;
           const extra = isPlayable
             ? (isSel ? 'card-selected' : 'ring-2 ring-emerald-400/90')
             : 'opacity-60 ring-1 ring-rose-400/60';
@@ -1114,9 +1333,13 @@
     let showdownHTML = '';
     if (isLayoff) {
       if (currentLayoffPlayer === 0 && !s.eliminated[0]) {
-        statusHTML = humanPlayableLayoff.length > 0
-          ? 'Tu turno de acomodar — elegí una carta y tocá un juego resaltado en la mesa (o usá <strong>Acomodar Auto</strong>).'
-          : 'No tenés cartas para acomodar — pasando al siguiente jugador...';
+        if (s.layoff.cutter === 0 && humanPlayableLayoff.length > 0) {
+          statusHTML = 'Tu turno para acomodar tus sueltas en otros juegos — elegí una carta y tocá un juego resaltado (o <strong>Acomodar Auto</strong>).';
+        } else {
+          statusHTML = humanPlayableLayoff.length > 0
+            ? 'Tu turno de acomodar — elegí una carta y tocá un juego resaltado en la mesa (o usá <strong>Acomodar Auto</strong>).'
+            : 'No tenés cartas para acomodar — pasando al siguiente jugador...';
+        }
       } else {
         statusHTML = `<strong>${pName(s.layoff.cutter)}</strong> ${s.layoff.cutLabel} — Acomodando (horario): <strong>${pName(currentLayoffPlayer)}</strong>...`;
       }
@@ -1215,8 +1438,8 @@
 
         <!-- BOTTOM: Human Hand & Actions -->
         <div class="flex flex-col items-center shrink-0">
-          <div class="flex flex-wrap items-center justify-center gap-2 mb-1">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-100/90 bg-black/35 px-2.5 py-0.5 rounded-full border border-white/10">${activeShowdown ? 'Tus Sueltas' : 'Tu Mano'}</span>
+          <div class="flex flex-wrap items-center justify-center gap-2 ${activeShowdown && !humanUnexposedInLayoff ? 'mb-1' : 'mb-5'}">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-100/90 bg-black/35 px-2.5 py-0.5 rounded-full border border-white/10">${humanAreaLabel}</span>
             <span class="${dwClass}">${dwBadgeCongaReal ? '¡CONGA REAL! (0 pts)' : `Sueltas: ${dwBadgePts} pts`}</span>
             ${RoU.debugMode ? `<button onclick="window._congaDebugDeal()" class="btn-game bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] font-bold px-2.5 py-0.5 rounded-md">↻ Nueva Ronda</button>` : ''}
           </div>
@@ -1270,7 +1493,7 @@
       </div>
       <div>
         <h3 class="text-amber-300 font-bold mb-1">4. Acomodar (Sentido Horario)</h3>
-        <p>Si alguien corta con 1 a 5 puntos, todos bajan sus juegos a la mesa. Empezando por el jugador siguiente y siguiendo <strong>en sentido horario de a uno por vez</strong>, cada jugador puede acomodar sus cartas sueltas en <strong>cualquier juego válido</strong> de la mesa (tanto en los del cortador como en los de otros jugadores, por ejemplo agregar un 7 a un trío de 7s) para bajar sus puntos antes de sumar.</p>
+        <p>Si alguien corta con 1 a 5 puntos, baja sus juegos a la mesa. Empezando por el siguiente jugador y siguiendo <strong>en sentido horario de a uno por vez</strong>, cada jugador puede acomodar cartas de su mano en <strong>cualquier juego válido</strong> ya bajado — reorganizando sus propios juegos (incluido el comodín) para bajar sus puntos — y luego baja sus juegos a la mesa. La ronda sigue dando vuelta en sentido horario, <strong>incluido el jugador que cortó</strong> (que también puede acomodar sus cartas sueltas en otros juegos para bajar hasta 0 pts, sin el bono de -10), hasta que nadie pueda acomodar más.</p>
       </div>
     `,
     mount: (stageEl) => {
